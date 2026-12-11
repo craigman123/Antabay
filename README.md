@@ -1,59 +1,161 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Antabay
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A flood estimation app. Answers come from stored data (hazard maps, flood history, rainfall levels), not guesses. The mobile app works offline using area data downloaded earlier.
 
-## About Laravel
+## How it fits together
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Part | Tool | Job |
+|---|---|---|
+| Mobile app | Flutter (planned, `mobile/`) | Shows the map and estimates, works offline, downloads area packs, receives alerts |
+| Local storage | SQLite + local map tiles | Holds downloaded area packs on the phone |
+| Backend and rain monitor | Laravel (this repo) on Render | API, rainfall checks, area status updates, alerts |
+| Database and files | Supabase (Postgres + PostGIS, Storage) | Pack list, area status, device subscriptions, pack files |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.2 or newer, with the `pdo_pgsql` and `pgsql` extensions enabled
+- Composer 2
+- Node.js 22 (LTS) and npm
+- A Supabase project (free plan is fine)
+- Git
+- Optional: Flutter SDK (for the mobile app)
 
-## Learning Laravel
+## 1. Get the code
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+```bash
+git clone https://github.com/craigman123/Antabay.git
+cd Antabay
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 2. Install dependencies
 
-## Laravel Sponsors
+```bash
+composer install
+npm install
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 3. Set up the environment file
 
-### Premium Partners
+```bash
+copy .env.example .env      # Windows PowerShell
+# cp .env.example .env      # macOS / Linux
+php artisan key:generate
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## 4. Set up Supabase
 
-## Contributing
+1. Create a project at supabase.com.
+2. Go to **Database > Extensions**, search `postgis`, and enable it.
+3. Click **Connect** and open the **Session pooler** tab. Do not use the Direct connection: it is IPv6-only and Render cannot reach it. Do not use the Transaction pooler (port 6543) either, because it conflicts with Laravel's prepared statements.
+4. Copy the host, port, database, and user. If you forgot the password, use **Reset database password**.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## 5. Fill in `.env`
 
-## Code of Conduct
+Make sure none of these lines start with `#`:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```env
+APP_NAME=Antabay
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://localhost:8000
 
-## Security Vulnerabilities
+DB_CONNECTION=pgsql
+DB_HOST=aws-0-<region>.pooler.supabase.com
+DB_PORT=5432
+DB_DATABASE=postgres
+DB_USERNAME=postgres.<your-project-id>
+DB_PASSWORD="<your-password>"
+DB_SSLMODE=require
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Never commit `.env`. It is already listed in `.gitignore`.
+
+## 6. Create the tables
+
+```bash
+php artisan config:clear
+php artisan migrate
+```
+
+Open Supabase > **Table Editor** (schema `public`). The tables should now be listed.
+
+If you see `could not find driver`, enable `extension=pdo_pgsql` and `extension=pgsql` in `php.ini`, then restart the terminal.
+
+If migrations run but Supabase stays empty, `.env` still has `DB_CONNECTION=sqlite`.
+
+## 7. Run it locally
+
+```bash
+php artisan serve
+npm run dev
+```
+
+Open http://localhost:8000.
+
+## 8. Deploy to Render (Docker)
+
+Render builds the image from the `Dockerfile` in the project root, so Docker Desktop is not needed on your PC.
+
+1. Commit and push to GitHub. Make sure `package-lock.json` is committed, because the build runs `npm ci`.
+2. In Render, create a **New Web Service** and connect this repo.
+3. Set:
+   - Language: **Docker**
+   - Branch: `master`
+   - Instance type: Free
+   - Health Check Path: `/up`
+4. Add these environment variables:
+
+| Variable | Value |
+|---|---|
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_KEY` | output of `php artisan key:generate --show` (use a new key, not your local one) |
+| `APP_URL` | `https://<your-service>.onrender.com` |
+| `LOG_CHANNEL` | `stderr` |
+| `DB_CONNECTION` | `pgsql` |
+| `DB_HOST` | Supabase session pooler host |
+| `DB_PORT` | `5432` |
+| `DB_DATABASE` | `postgres` |
+| `DB_USERNAME` | `postgres.<your-project-id>` |
+| `DB_PASSWORD` | your database password |
+| `DB_SSLMODE` | `require` |
+| `RUN_MIGRATIONS` | `true` (set `false` to skip migrations on start) |
+
+5. Click **Deploy web service**, then open `https://<your-service>.onrender.com/up`. It should return OK.
+
+Free Render services sleep after inactivity, so the first request after a pause can take 50 seconds or more.
+
+## 9. Mobile app (planned)
+
+```bash
+flutter doctor
+flutter create mobile
+cd mobile
+flutter pub add supabase_flutter sqflite
+flutter run
+```
+
+## Project layout
+
+```
+app/                 Laravel application code
+database/migrations/ Table definitions
+docker/              entrypoint.sh and php.ini used by the Dockerfile
+Dockerfile           Production image (root folder, exact name)
+.dockerignore        Keeps .env, vendor, and node_modules out of the image
+mobile/              Flutter app (planned)
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `composer install` says no `composer.json` | You are in the wrong folder. `cd` into the project root. |
+| Supabase Table Editor is empty after migrate | `.env` still uses SQLite. Set `DB_CONNECTION=pgsql` and run `php artisan config:clear`. |
+| Render build fails: `package-lock.json: not found` | Run `npm install`, commit `package-lock.json`, and push. |
+| Container crashes with `exec format error` or `bad interpreter` | Change `docker/entrypoint.sh` line endings from CRLF to LF. |
+| Links use `http://` on Render | Add `$middleware->trustProxies(at: '*');` in `bootstrap/app.php`. |
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Built on Laravel, which is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
