@@ -6,6 +6,7 @@
     @viteReactRefresh
     @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
     @inertiaHead
+    <link rel="icon" href="/public/assets/image/tab_icon.png" type="image/x-icon">
 </head>
 <body>
     @inertia
