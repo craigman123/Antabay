@@ -357,6 +357,82 @@ flutter pub add supabase_flutter sqflite
 flutter run
 ```
 
+## 11. Local AI model (Ollama + Qwen3)
+
+Antabay uses a small local model to pull structured data (JSON) out of rainfall and flood reports, such as PAGASA bulletins. It runs on your own PC, not on Render's free tier, which does not have enough memory for it.
+
+| Item | Value |
+|---|---|
+| Runtime | Ollama |
+| Model | `qwen3:4b-instruct-2507-q4_K_M` |
+| Download size | about 2.5 GB |
+| Free disk space | at least 5 GB recommended |
+| RAM | 8 GB or more (16 GB is comfortable) |
+| License | Apache 2.0 |
+
+### 11.1 Install Ollama (Windows)
+
+Open PowerShell and run:
+
+```powershell
+irm https://ollama.com/install.ps1 | iex
+```
+
+Or download the installer from ollama.com. Ollama keeps running in the background after it installs. If `ollama` is not recognized, close the terminal and open a new one.
+
+### 11.2 Download the model
+
+```powershell
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+```
+
+The last line should say `success`. If the tag is not found, open ollama.com/library/qwen3, click **View all** under the tags, and copy the tag that contains `4b-instruct-2507`.
+
+Do not use plain `qwen3:4b`. That is the slower "thinking" version.
+
+### 11.3 Test it
+
+```powershell
+ollama run qwen3:4b-instruct-2507-q4_K_M
+```
+
+Type a short message such as `hi`. Type `/bye` or press Ctrl+D to exit.
+
+### 11.4 Call it from code
+
+Ollama serves a local API at `http://localhost:11434`. To force valid JSON, pass a schema in the `format` field:
+
+```bash
+curl http://localhost:11434/api/chat -d '{
+  "model": "qwen3:4b-instruct-2507-q4_K_M",
+  "stream": false,
+  "messages": [
+    { "role": "user", "content": "Extract the province and rainfall level: ..." }
+  ],
+  "format": {
+    "type": "object",
+    "properties": {
+      "province": { "type": "string" },
+      "rainfall_level": { "type": "string" }
+    },
+    "required": ["province", "rainfall_level"]
+  }
+}'
+```
+
+### 11.5 Limits
+
+- Use it to extract data from reports. It is weak in Cebuano and Filipino, so do not rely on it for translated explanations.
+- It cannot run on Render's free tier. Your Laravel app on Render cannot reach `localhost:11434` on your PC. It works when Laravel runs locally, or if the model is moved to a bigger server later.
+- Even with a schema, check the extracted values before saving them to Supabase.
+
+### 11.6 Manage models
+
+```powershell
+ollama list                                    # show installed models
+ollama rm qwen3:4b-instruct-2507-q4_K_M        # delete a model to free space
+```
+
 ## Project layout
 
 ```

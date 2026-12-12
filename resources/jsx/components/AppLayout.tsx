@@ -23,7 +23,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <aside className="sidebar">
           <div className="brand">
             <img src="/assets/image/tab_icon.png" alt="" />
-            Antabay
+            ANTABAY
           </div>
           {item('/map', 'Flood map')}
           {item('/dashboard', 'Dashboard')}

@@ -9,9 +9,15 @@ export type MapArea = {
   risk: 'low' | 'medium' | 'high';
 };
 
-const COLORS = { low: '#16a34a', medium: '#f59e0b', high: '#dc2626' };
-
 export default function FloodMap({ areas }: { areas: MapArea[] }) {
+  const styles = getComputedStyle(document.documentElement);
+  const colors = {
+    low: styles.getPropertyValue('--status-safe').trim(),
+    medium: styles.getPropertyValue('--status-watch').trim(),
+    high: styles.getPropertyValue('--status-danger').trim(),
+  };
+  const labels = { low: 'Low', medium: 'Watch', high: 'Danger' };
+
   return (
     <MapContainer center={[10.3157, 123.8854]} zoom={12} className="flood-map">
       <TileLayer
@@ -24,14 +30,14 @@ export default function FloodMap({ areas }: { areas: MapArea[] }) {
           key={a.name}
           center={[a.lat, a.lng]}
           radius={14}
-          pathOptions={{ color: COLORS[a.risk], fillColor: COLORS[a.risk], fillOpacity: 0.5 }}
+          pathOptions={{ color: colors[a.risk], fillColor: colors[a.risk], fillOpacity: 0.5 }}
         >
           <Popup>
             <strong>{a.name}</strong>
             <br />
             Rainfall: {a.rainfall} mm
             <br />
-            Risk: {a.risk}
+            Risk: {labels[a.risk]}
           </Popup>
         </CircleMarker>
       ))}

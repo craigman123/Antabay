@@ -7,6 +7,8 @@ type DashboardProps = {
 };
 
 export default function Dashboard({ areas }: DashboardProps) {
+  const riskLabels = { low: 'Low', medium: 'Watch', high: 'Danger' };
+
   return (
     <>
       <Head title="Dashboard" />
@@ -42,9 +44,9 @@ export default function Dashboard({ areas }: DashboardProps) {
             <tbody>
               {areas.map((a) => (
                 <tr key={a.name}>
-                  <td>{a.name}</td>
-                  <td>{a.rainfall} mm</td>
-                  <td><span className={`badge ${a.risk}`}>{a.risk}</span></td>
+                  <td data-label="Area">{a.name}</td>
+                  <td data-label="Rainfall">{a.rainfall} mm</td>
+                  <td data-label="Risk"><span className={`badge ${a.risk}`}>{riskLabels[a.risk]}</span></td>
                 </tr>
               ))}
             </tbody>
