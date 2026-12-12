@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use App\Models\Area;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -35,9 +36,12 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        return [
-            ...parent::share($request),
-            //
-        ];
+        return array_merge(parent::share($request), [
+            'areas' => fn () => [
+            ['name' => 'Mabolo',    'lat' => 10.3170, 'lng' => 123.9150, 'rainfall' => 42, 'risk' => 'medium'],
+            ['name' => 'Guadalupe', 'lat' => 10.3270, 'lng' => 123.8960, 'rainfall' => 18, 'risk' => 'low'],
+            ['name' => 'Talisay',   'lat' => 10.2447, 'lng' => 123.8494, 'rainfall' => 67, 'risk' => 'high'],
+        ],
+        ]);
     }
 }
