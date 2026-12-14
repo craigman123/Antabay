@@ -8,6 +8,89 @@ use Illuminate\Http\JsonResponse;
 
 class WeatherController extends Controller
 {
+    public function rainMap(): JsonResponse
+    {
+        $timezone = 'Asia/Manila';
+        $now = CarbonImmutable::now($timezone);
+        $areas = config('rain_areas');
+        $areaData = [];
+
+        foreach ($areas as $area) {
+            $latestFetch = RainHour::query()
+                ->where('source', 'open-meteo')
+                ->where('area', $area['name'])
+                ->latest('fetched_at')
+                ->first();
+
+            if (! $latestFetch) {
+                $areaData[] = [
+                    'name' => $area['name'],
+                    'latitude' => $area['latitude'],
+                    'longitude' => $area['longitude'],
+                    'current_mm' => null,
+                    'level' => 'unknown',
+                    'next_3_hours' => [
+                        'max_mm' => null,
+                        'max_chance_percent' => null,
+                    ],
+                    'fetched_at' => null,
+                    'status' => 'no_data',
+                ];
+                continue;
+            }
+
+            $fetchedAt = $latestFetch->fetched_at->timezone($timezone);
+            $status = abs($fetchedAt->diffInMinutes($now)) <= 30 ? 'fresh' : 'stale';
+            $currentRow = RainHour::query()
+                ->where('source', 'open-meteo')
+                ->where('area', $area['name'])
+                ->where('fetched_at', $latestFetch->fetched_at)
+                ->where('forecast_time', '<=', $now->utc())
+                ->orderByDesc('forecast_time')
+                ->first();
+            $forecastRows = RainHour::query()
+                ->where('source', 'open-meteo')
+                ->where('area', $area['name'])
+                ->where('fetched_at', $latestFetch->fetched_at)
+                ->where('forecast_time', '>', $now->utc())
+                ->orderBy('forecast_time')
+                ->limit(3)
+                ->get();
+
+            $currentMm = $currentRow?->precipitation_mm === null
+                ? null
+                : (float) $currentRow?->precipitation_mm;
+            $maxMm = $forecastRows
+                ->pluck('precipitation_mm')
+                ->filter(fn ($value) => $value !== null)
+                ->map(fn ($value) => (float) $value)
+                ->max();
+            $maxChance = $forecastRows
+                ->pluck('probability_percent')
+                ->filter(fn ($value) => $value !== null)
+                ->max();
+
+            $areaData[] = [
+                'name' => $area['name'],
+                'latitude' => $area['latitude'],
+                'longitude' => $area['longitude'],
+                'current_mm' => $currentMm,
+                'level' => $this->rainLevel($currentMm),
+                'next_3_hours' => [
+                    'max_mm' => $maxMm === null ? null : (float) $maxMm,
+                    'max_chance_percent' => $maxChance === null ? null : (int) $maxChance,
+                ],
+                'fetched_at' => $fetchedAt->format('Y-m-d\TH:i:sP'),
+                'status' => $status,
+            ];
+        }
+
+        return response()->json([
+            'areas' => $areaData,
+            'source' => 'Open-Meteo',
+        ]);
+    }
+
     public function rain(): JsonResponse
     {
         $timezone = 'Asia/Manila';

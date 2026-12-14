@@ -27,16 +27,18 @@ class FetchWeather extends Command
         }
 
         $source = 'open-meteo';
-        $area = 'Cebu City';
         $timezone = 'Asia/Manila';
         $fetchedAt = CarbonImmutable::now('UTC');
+        $areas = config('rain_areas');
+        $latitudes = implode(',', array_map(fn (array $area) => (string) $area['latitude'], $areas));
+        $longitudes = implode(',', array_map(fn (array $area) => (string) $area['longitude'], $areas));
 
         try {
             $response = Http::timeout(30)
                 ->retry(3, 1000)
                 ->get('https://api.open-meteo.com/v1/forecast', [
-                    'latitude' => 10.3157,
-                    'longitude' => 123.8854,
+                    'latitude' => $latitudes,
+                    'longitude' => $longitudes,
                     'current' => 'precipitation,rain',
                     'hourly' => 'precipitation,precipitation_probability',
                     'forecast_days' => 2,
@@ -57,7 +59,7 @@ class FetchWeather extends Command
                 return self::FAILURE;
             }
 
-            DB::transaction(function () use ($payload, $source, $area, $timezone, $fetchedAt): void {
+            DB::transaction(function () use ($payload, $source, $areas, $timezone, $fetchedAt): void {
                 WeatherFetch::query()->create([
                     'source' => $source,
                     'raw' => $payload,
@@ -65,60 +67,59 @@ class FetchWeather extends Command
                 ]);
 
                 $rows = [];
-                $hourly = $payload['hourly'] ?? [];
-                $times = is_array($hourly['time'] ?? null) ? $hourly['time'] : [];
-                $precipitation = is_array($hourly['precipitation'] ?? null) ? $hourly['precipitation'] : [];
-                $probability = is_array($hourly['precipitation_probability'] ?? null)
-                    ? $hourly['precipitation_probability']
-                    : [];
+                $currents = isset($payload['current'][0]) ? $payload['current'] : [$payload['current'] ?? null];
+                $hourlies = isset($payload['hourly'][0]) ? $payload['hourly'] : [$payload['hourly'] ?? null];
 
-                foreach ($times as $index => $time) {
-                    if (! is_string($time)) {
-                        continue;
-                    }
+                foreach ($areas as $index => $area) {
+                    $areaName = $area['name'];
+                    $hourly = is_array($hourlies[$index] ?? null) ? $hourlies[$index] : [];
+                    $times = is_array($hourly['time'] ?? null) ? $hourly['time'] : [];
+                    $precipitation = is_array($hourly['precipitation'] ?? null) ? $hourly['precipitation'] : [];
+                    $probability = is_array($hourly['precipitation_probability'] ?? null)
+                        ? $hourly['precipitation_probability']
+                        : [];
 
-                    $rows[] = [
-                        'source' => $source,
-                        'area' => $area,
-                        'forecast_time' => CarbonImmutable::parse($time, $timezone)->utc(),
-                        'precipitation_mm' => $this->nullableNumber($precipitation[$index] ?? null),
-                        'probability_percent' => $this->nullablePercent($probability[$index] ?? null),
-                        'fetched_at' => $fetchedAt,
-                        'created_at' => $fetchedAt,
-                        'updated_at' => $fetchedAt,
-                    ];
-                }
-
-                $current = $payload['current'] ?? [];
-                $currentTime = $current['time'] ?? null;
-                if (is_string($currentTime)) {
-                    $currentForecastTime = CarbonImmutable::parse($currentTime, $timezone)->utc();
-                    $currentIndex = null;
-
-                    foreach ($rows as $index => $row) {
-                        if ($row['forecast_time']->equalTo($currentForecastTime)) {
-                            $currentIndex = $index;
-                            break;
-                        }
-                    }
-
-                    if ($currentIndex !== null) {
-                        $rows[$currentIndex]['precipitation_mm'] = $this->nullableNumber(
-                            $current['precipitation'] ?? null
-                        );
-                        $rows[$currentIndex]['fetched_at'] = $fetchedAt;
-                        $rows[$currentIndex]['updated_at'] = $fetchedAt;
-                    } else {
+                    foreach ($times as $hourIndex => $time) {
+                        if (! is_string($time)) continue;
                         $rows[] = [
                             'source' => $source,
-                            'area' => $area,
-                            'forecast_time' => $currentForecastTime,
-                            'precipitation_mm' => $this->nullableNumber($current['precipitation'] ?? null),
-                            'probability_percent' => null,
+                            'area' => $areaName,
+                            'forecast_time' => CarbonImmutable::parse($time, $timezone)->utc(),
+                            'precipitation_mm' => $this->nullableNumber($precipitation[$hourIndex] ?? null),
+                            'probability_percent' => $this->nullablePercent($probability[$hourIndex] ?? null),
                             'fetched_at' => $fetchedAt,
                             'created_at' => $fetchedAt,
                             'updated_at' => $fetchedAt,
                         ];
+                    }
+
+                    $current = is_array($currents[$index] ?? null) ? $currents[$index] : [];
+                    $currentTime = $current['time'] ?? null;
+                    if (is_string($currentTime)) {
+                        $currentForecastTime = CarbonImmutable::parse($currentTime, $timezone)->utc();
+                        $merged = false;
+                        foreach ($rows as $rowIndex => $row) {
+                            if ($row['area'] === $areaName
+                                && $row['forecast_time']->equalTo($currentForecastTime)) {
+                                $rows[$rowIndex]['precipitation_mm'] = $this->nullableNumber($current['precipitation'] ?? null);
+                                $rows[$rowIndex]['fetched_at'] = $fetchedAt;
+                                $rows[$rowIndex]['updated_at'] = $fetchedAt;
+                                $merged = true;
+                                break;
+                            }
+                        }
+                        if (! $merged) {
+                            $rows[] = [
+                                'source' => $source,
+                                'area' => $areaName,
+                                'forecast_time' => $currentForecastTime,
+                                'precipitation_mm' => $this->nullableNumber($current['precipitation'] ?? null),
+                                'probability_percent' => null,
+                                'fetched_at' => $fetchedAt,
+                                'created_at' => $fetchedAt,
+                                'updated_at' => $fetchedAt,
+                            ];
+                        }
                     }
                 }
 

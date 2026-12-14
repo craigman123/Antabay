@@ -8,3 +8,4 @@ Route::post('/cron/weather-fetch', [CronWeatherController::class, 'weatherFetch'
     ->middleware('throttle:6,1');
 
 Route::get('/api/weather/rain', [WeatherController::class, 'rain']);
+Route::get('/api/weather/rain-map', [WeatherController::class, 'rainMap']);

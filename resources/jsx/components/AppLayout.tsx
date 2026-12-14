@@ -80,6 +80,8 @@ type MobileNavContextValue = {
   toggleMobileMenu: () => void;
   closeMobileMenu: (returnFocus?: boolean) => void;
   menuButtonRef: RefObject<HTMLButtonElement | null>;
+  rainLayerEnabled: boolean;
+  setRainLayerEnabled: (enabled: boolean) => void;
 };
 
 export const MobileNavContext = createContext<MobileNavContextValue | null>(null);
@@ -102,6 +104,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [rainLayerEnabled, setRainLayerEnabled] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const authUser = page.props.auth?.user ?? null;
@@ -189,12 +192,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     toggleMobileMenu: () => setMobileMenuOpen((open) => !open),
     closeMobileMenu,
     menuButtonRef,
+    rainLayerEnabled,
+    setRainLayerEnabled,
   };
 
   return (
     <MobileNavContext.Provider value={mobileNavContext}>
       <div className={`map-bg ${onMap ? 'interactive' : ''}`}>
-        <FloodMap areas={areas} />
+        <FloodMap areas={areas} rainLayerEnabled={rainLayerEnabled} />
       </div>
 
       <div className={`layout ${onMap ? 'on-map' : ''}`}>

@@ -696,6 +696,70 @@ tbody tr:hover { background: var(--row-hover); }
 .legend-warning svg { color: var(--status-warning); }
 .legend-danger svg { color: var(--status-danger); }
 
+.rain-map-legend {
+  position: fixed;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 401;
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: var(--space-2) var(--space-3);
+  max-width: calc(100vw - 32px);
+  min-height: 44px;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.rain-map-legend strong {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rain-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rain-map-legend small {
+  grid-column: 1 / -1;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rain-key {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+}
+
+.rain-none { background: var(--rain-none); }
+.rain-light { background: var(--rain-light); }
+.rain-moderate { background: var(--rain-moderate); }
+.rain-heavy { background: var(--rain-heavy); }
+.rain-intense { background: var(--rain-intense); }
+
+.rain-map-notice {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-3);
+  z-index: 401;
+  max-width: calc(100vw - var(--space-6));
+  transform: translateX(-50%);
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: auto;
+}
+
 .leaflet-popup-content-wrapper {
   background: var(--glass-subtle-bg);
   -webkit-backdrop-filter: blur(var(--blur-subtle)) saturate(140%);
@@ -799,6 +863,11 @@ tbody tr:hover { background: var(--row-hover); }
   .rain-disclaimer {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .rain-map-legend {
+    left: var(--space-3);
+    right: var(--space-3);
+    grid-template-columns: repeat(5, 1fr);
   }
   .layout.on-map {
     padding: var(--space-3);

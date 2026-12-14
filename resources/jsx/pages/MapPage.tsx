@@ -20,7 +20,13 @@ import {
 import { useMobileNav } from '../components/AppLayout';
 
 export default function MapPage() {
-  const { mobileMenuOpen, toggleMobileMenu, menuButtonRef } = useMobileNav();
+  const {
+    mobileMenuOpen,
+    toggleMobileMenu,
+    menuButtonRef,
+    rainLayerEnabled,
+    setRainLayerEnabled,
+  } = useMobileNav();
   const layers: { id: string; label: string; Icon: LucideIcon }[] = [
     { id: 'flood', label: 'Flood Perception', Icon: Waves },
     { id: 'wind', label: 'Wind Precipitation', Icon: Wind },
@@ -103,6 +109,10 @@ export default function MapPage() {
 
   const handleLayerClick = (id: string) => {
     setRecentlyActivated(id);
+    if (id === 'rain') {
+      setRainLayerEnabled(!rainLayerEnabled);
+      return;
+    }
     if (!multiLayerMode) {
       setActiveLayers(new Set([id]));
       return;
@@ -152,9 +162,9 @@ export default function MapPage() {
             <button
               key={id}
               type="button"
-              className={`icon-btn map-layer-button${activeLayers.has(id) ? ' active' : ''}`}
+              className={`icon-btn map-layer-button${id === 'rain' ? (rainLayerEnabled ? ' active' : '') : (activeLayers.has(id) ? ' active' : '')}`}
               aria-label={label}
-              aria-pressed={activeLayers.has(id)}
+              aria-pressed={id === 'rain' ? rainLayerEnabled : activeLayers.has(id)}
               onClick={(event) => {
                 handleLayerClick(id);
                 scrollButtonIntoView(event.currentTarget);
@@ -225,6 +235,18 @@ export default function MapPage() {
         <span className="legend-item legend-warning"><TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />Warning</span>
         <span className="legend-item legend-danger"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />Danger</span>
       </aside>
+      {rainLayerEnabled && (
+        <aside className="rain-map-legend glass-subtle" aria-label="Rain level legend">
+          <strong>Rain level (forecast)</strong>
+          <span><i className="rain-key rain-none" />None</span>
+          <span><i className="rain-key rain-light" />Light</span>
+          <span><i className="rain-key rain-moderate" />Moderate</span>
+          <span><i className="rain-key rain-heavy" />Heavy</span>
+          <span><i className="rain-key rain-intense" />Intense</span>
+          <small>Weather data by Open-Meteo.com</small>
+          <small>Rain forecast estimate, not a flood report</small>
+        </aside>
+      )}
     </>
   );
 }

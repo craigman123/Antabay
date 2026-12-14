@@ -44,8 +44,8 @@ class FetchWeatherTest extends TestCase
 
             return ($url['scheme'] ?? null).'://' .($url['host'] ?? null).($url['path'] ?? null)
                 === 'https://api.open-meteo.com/v1/forecast'
-                && (float) ($query['latitude'] ?? null) === 10.3157
-                && (float) ($query['longitude'] ?? null) === 123.8854
+                && ($query['latitude'] ?? null) === '10.3157,10.3236,10.3103,10.3772,10.2447,10.245,10.373'
+                && ($query['longitude'] ?? null) === '123.8854,123.9223,123.9494,123.9576,123.8494,123.796,123.883'
                 && ($query['current'] ?? null) === 'precipitation,rain'
                 && ($query['hourly'] ?? null) === 'precipitation,precipitation_probability'
                 && (int) ($query['forecast_days'] ?? null) === 2
@@ -143,6 +143,50 @@ class FetchWeatherTest extends TestCase
         $this->artisan('weather:fetch')->assertSuccessful();
 
         $this->assertDatabaseCount('weather_fetches', 1);
+    }
+
+    public function test_multi_area_fetch_stores_each_area_and_preserves_null(): void
+    {
+        $times = [
+            '2026-12-15T14:00',
+            '2026-12-15T15:00',
+        ];
+        $hourly = [];
+        $current = [];
+        for ($index = 0; $index < 7; $index++) {
+            $hourly[] = [
+                'time' => $times,
+                'precipitation' => [$index === 1 ? null : $index + 0.5, null],
+                'precipitation_probability' => [$index === 1 ? null : 20 + $index, null],
+            ];
+            $current[] = [
+                'time' => '2026-12-15T14:00',
+                'precipitation' => $index === 1 || $index === 2 ? null : $index + 0.25,
+            ];
+        }
+
+        Http::fake([
+            'https://api.open-meteo.com/v1/forecast*' => Http::response([
+                'timezone' => 'Asia/Manila',
+                'current' => $current,
+                'hourly' => $hourly,
+            ], 200),
+        ]);
+
+        $this->artisan('weather:fetch')->assertSuccessful();
+
+        $this->assertDatabaseHas('rain_hours', [
+            'area' => 'Cebu City',
+            'precipitation_mm' => 0.25,
+        ]);
+        $this->assertDatabaseHas('rain_hours', [
+            'area' => 'Mandaue',
+            'precipitation_mm' => null,
+        ]);
+        $this->assertDatabaseHas('rain_hours', [
+            'area' => 'Lapu-Lapu',
+            'precipitation_mm' => null,
+        ]);
     }
 
     public function test_missing_weather_values_remain_null(): void
