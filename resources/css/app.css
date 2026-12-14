@@ -413,6 +413,25 @@ textarea:focus-visible {
   text-decoration: underline;
 }
 
+.sali-rain-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  color: var(--ink);
+}
+
+.sali-rain-card .btn-secondary {
+  min-width: 44px;
+}
+
+.sali-rain-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
 .dashboard-stat {
   min-height: 148px;
   padding: var(--space-5);

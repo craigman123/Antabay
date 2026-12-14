@@ -47,6 +47,9 @@ export default function Dashboard({ areas = [] }: DashboardProps) {
   const [rain, setRain] = useState<RainResponse | null>(null);
   const [rainLoading, setRainLoading] = useState(true);
   const [rainError, setRainError] = useState(false);
+  const [saliReply, setSaliReply] = useState('');
+  const [saliLoading, setSaliLoading] = useState(false);
+  const [saliError, setSaliError] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +100,31 @@ export default function Dashboard({ areas = [] }: DashboardProps) {
   const minutesAgo = rain?.fetched_at
     ? Math.max(0, Math.floor((Date.now() - new Date(rain.fetched_at).getTime()) / 60000))
     : null;
+
+  const explainRain = async () => {
+    setSaliLoading(true);
+    setSaliError(false);
+    setSaliReply('');
+    try {
+      const response = await fetch('/sali/chat', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messages: [{ role: 'user', content: 'Explain the current rain' }],
+        }),
+      });
+      if (!response.ok) throw new Error('Sali unavailable');
+      const data = await response.json() as { reply?: string };
+      setSaliReply(data.reply ?? '');
+    } catch {
+      setSaliError(true);
+    } finally {
+      setSaliLoading(false);
+    }
+  };
 
   return (
     <>
@@ -241,6 +269,19 @@ export default function Dashboard({ areas = [] }: DashboardProps) {
             Weather data by Open-Meteo.com
           </a>
         </footer>
+
+        <section className="sali-rain-card glass-strong" aria-live="polite">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={explainRain}
+            disabled={saliLoading}
+          >
+            {saliLoading ? 'Sali is responding...' : 'Explain the current rain'}
+          </button>
+          {saliReply && <p>{saliReply}</p>}
+          {saliError && <p role="alert">Sali is offline. For emergencies, call 911.</p>}
+        </section>
       </div>
     </>
   );
