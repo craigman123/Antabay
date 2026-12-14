@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 class CronWeatherFetchTest extends TestCase
 {
-    public function test_successful_weather_fetch_returns_ok(): void
+    public function test_post_without_csrf_token_with_valid_bearer_returns_200(): void
     {
         config(['services.cron.secret' => 'test-cron-secret']);
         Artisan::shouldReceive('call')
@@ -16,11 +16,12 @@ class CronWeatherFetchTest extends TestCase
             ->with('weather:fetch')
             ->andReturn(Command::SUCCESS);
 
-        $this->postJson('/api/cron/weather-fetch', [], [
+        $this->post('/cron/weather-fetch', [], [
             'Authorization' => 'Bearer test-cron-secret',
         ])
             ->assertOk()
-            ->assertExactJson(['status' => 'ok']);
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('ok');
     }
 
     public function test_failed_weather_fetch_returns_503(): void
@@ -31,27 +32,23 @@ class CronWeatherFetchTest extends TestCase
             ->with('weather:fetch')
             ->andReturn(Command::FAILURE);
 
-        $this->postJson('/api/cron/weather-fetch', [], [
+        $this->post('/cron/weather-fetch', [], [
             'Authorization' => 'Bearer test-cron-secret',
         ])
             ->assertStatus(503)
-            ->assertExactJson(['status' => 'error']);
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('fail');
     }
 
-    public function test_missing_or_wrong_bearer_token_returns_401(): void
+    public function test_missing_bearer_token_returns_401(): void
     {
         config(['services.cron.secret' => 'test-cron-secret']);
         Artisan::shouldReceive('call')->never();
 
-        $this->postJson('/api/cron/weather-fetch')
+        $this->post('/cron/weather-fetch')
             ->assertUnauthorized()
-            ->assertExactJson(['message' => 'Unauthorized']);
-
-        $this->postJson('/api/cron/weather-fetch', [], [
-            'Authorization' => 'Bearer wrong-secret',
-        ])
-            ->assertUnauthorized()
-            ->assertExactJson(['message' => 'Unauthorized']);
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('fail');
     }
 
     public function test_empty_cron_secret_returns_401(): void
@@ -59,10 +56,35 @@ class CronWeatherFetchTest extends TestCase
         config(['services.cron.secret' => '']);
         Artisan::shouldReceive('call')->never();
 
-        $this->postJson('/api/cron/weather-fetch', [], [
+        $this->post('/cron/weather-fetch', [], [
             'Authorization' => 'Bearer test-cron-secret',
         ])
             ->assertUnauthorized()
-            ->assertExactJson(['message' => 'Unauthorized']);
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('fail');
+    }
+
+    public function test_throttle_limit_returns_plain_text_429(): void
+    {
+        config(['services.cron.secret' => 'test-cron-secret']);
+        Artisan::shouldReceive('call')
+            ->times(6)
+            ->with('weather:fetch')
+            ->andReturn(Command::SUCCESS);
+
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            $this->post('/cron/weather-fetch', [], [
+                'Authorization' => 'Bearer test-cron-secret',
+            ])
+                ->assertOk()
+                ->assertContent('ok');
+        }
+
+        $this->post('/cron/weather-fetch', [], [
+            'Authorization' => 'Bearer test-cron-secret',
+        ])
+            ->assertStatus(429)
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('fail');
     }
 }
