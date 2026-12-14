@@ -39,13 +39,17 @@ class FetchWeatherTest extends TestCase
             ->assertSuccessful();
 
         Http::assertSent(function ($request): bool {
-            return $request->url() === 'https://api.open-meteo.com/v1/forecast'
-                && $request['latitude'] === 10.3157
-                && $request['longitude'] === 123.8854
-                && $request['current'] === 'precipitation,rain'
-                && $request['hourly'] === 'precipitation,precipitation_probability'
-                && $request['forecast_days'] === 2
-                && $request['timezone'] === 'Asia/Manila';
+            $url = parse_url($request->url());
+            parse_str($url['query'] ?? '', $query);
+
+            return ($url['scheme'] ?? null).'://' .($url['host'] ?? null).($url['path'] ?? null)
+                === 'https://api.open-meteo.com/v1/forecast'
+                && (float) ($query['latitude'] ?? null) === 10.3157
+                && (float) ($query['longitude'] ?? null) === 123.8854
+                && ($query['current'] ?? null) === 'precipitation,rain'
+                && ($query['hourly'] ?? null) === 'precipitation,precipitation_probability'
+                && (int) ($query['forecast_days'] ?? null) === 2
+                && ($query['timezone'] ?? null) === 'Asia/Manila';
         });
 
         $this->assertDatabaseCount('weather_fetches', 1);
