@@ -42,7 +42,7 @@ const navigationSections: NavSection[] = [
       { id: 'map', label: 'Map View', href: '/map', Icon: MapPinned },
       { id: 'dashboard', label: 'Dashboard', href: '/dashboard', Icon: LayoutDashboard },
       { id: 'alerts', label: 'Alerts', href: '/alerts', Icon: BellRing },
-      { id: 'estimator', label: 'AI Estimator', href: '/estimator', Icon: Sparkles },
+      { id: 'assistant', label: 'AI Assistant', href: '/assistant', Icon: Sparkles },
     ],
   },
   {

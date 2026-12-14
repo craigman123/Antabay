@@ -168,6 +168,7 @@ textarea:focus-visible {
 @media (hover: hover) and (pointer: fine) {
   .icon-btn:hover .icon-anim {
     transform: scale(1.08) translateY(-1px);
+    color: var(--cyan-100);
   }
 }
 
