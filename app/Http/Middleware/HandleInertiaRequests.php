@@ -4,7 +4,7 @@ namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use App\Models\Area;
+use Illuminate\Support\Facades\Schema;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -37,6 +37,24 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
+            'auth' => [
+                'user' => fn () => $request->user()
+                    ? (function ($user) {
+                        $shared = [
+                            'id' => $user->id,
+                            'name' => $user->name,
+                            'email' => $user->email,
+                            'created_at' => $user->created_at?->toISOString(),
+                        ];
+
+                        if (Schema::hasColumn('users', 'avatar')) {
+                            $shared['avatar'] = $user->avatar;
+                        }
+
+                        return $shared;
+                    })($request->user())
+                    : null,
+            ],
             'areas' => fn () => [
             ['name' => 'Mabolo',    'lat' => 10.3170, 'lng' => 123.9150, 'rainfall' => 42, 'risk' => 'medium'],
             ['name' => 'Guadalupe', 'lat' => 10.3270, 'lng' => 123.8960, 'rainfall' => 18, 'risk' => 'low'],

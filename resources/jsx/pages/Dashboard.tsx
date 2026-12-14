@@ -3,56 +3,75 @@ import { Head } from '@inertiajs/react';
 type Area = { name: string; rainfall: number; risk: 'low' | 'medium' | 'high' };
 
 type DashboardProps = {
-  areas: Area[];
+  areas?: Area[];
 };
 
-export default function Dashboard({ areas }: DashboardProps) {
-  const riskLabels = { low: 'Low', medium: 'Watch', high: 'Danger' };
+export default function Dashboard({ areas = [] }: DashboardProps) {
+  const riskLabels = {
+    low: { label: 'Low', icon: '✓' },
+    medium: { label: 'Watch', icon: '!' },
+    high: { label: 'Danger', icon: '!' },
+  };
+  const currentRisk = areas.some((area) => area.risk === 'high')
+    ? riskLabels.high
+    : areas.some((area) => area.risk === 'medium')
+      ? riskLabels.medium
+      : riskLabels.low;
+  const currentRiskClass = areas.some((area) => area.risk === 'high')
+    ? 'danger'
+    : areas.some((area) => area.risk === 'medium')
+      ? 'watch'
+      : 'safe';
+  const averageRainfall = areas.length
+    ? Math.round(areas.reduce((sum, area) => sum + area.rainfall, 0) / areas.length)
+    : 0;
+  const activeAlerts = areas.filter((area) => area.risk !== 'low').length;
 
   return (
     <>
       <Head title="Dashboard" />
 
-      <header className="topbar">
-        <h2>Dashboard</h2>
-        <span>Cebu City</span>
-      </header>
+      <div className="dashboard-blobs" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
 
-      <section className="content">
-        <div className="grid">
-          <div className="card">
-            <div className="label">Areas monitored</div>
-            <div className="value">{areas.length}</div>
-          </div>
-          <div className="card">
-            <div className="label">High risk</div>
-            <div className="value">{areas.filter((a) => a.risk === 'high').length}</div>
-          </div>
-          <div className="card">
-            <div className="label">Avg rainfall (mm)</div>
-            <div className="value">
-              {Math.round(areas.reduce((s, a) => s + a.rainfall, 0) / areas.length)}
-            </div>
-          </div>
-        </div>
+      <div className="dashboard-page">
+        <header className="topbar">
+          <h1>Dashboard</h1>
+          <span>Cebu City</span>
+        </header>
 
-        <div className="card">
-          <table>
-            <thead>
-              <tr><th>Area</th><th>Rainfall</th><th>Risk</th></tr>
-            </thead>
-            <tbody>
-              {areas.map((a) => (
-                <tr key={a.name}>
-                  <td data-label="Area">{a.name}</td>
-                  <td data-label="Rainfall">{a.rainfall} mm</td>
-                  <td data-label="Risk"><span className={`badge ${a.risk}`}>{riskLabels[a.risk]}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <section className="dashboard-summary" aria-label="Flood summary">
+          <article className="dashboard-stat glass">
+            <div className="dashboard-stat-label">Current risk level</div>
+            <span className={`status-chip ${currentRiskClass}`}>
+              <span className="status-chip-icon" aria-hidden="true">{currentRisk.icon}</span>
+              {currentRisk.label}
+            </span>
+            <div className="dashboard-stat-detail">Across monitored areas</div>
+          </article>
+
+          <article className="dashboard-stat glass">
+            <div className="dashboard-stat-number">{averageRainfall}<small> mm</small></div>
+            <div className="label">Average rainfall</div>
+            <div className="dashboard-stat-detail">Across monitored areas</div>
+          </article>
+
+          <article className="dashboard-stat glass">
+            <div className="dashboard-stat-number">{activeAlerts}</div>
+            <div className="label">Active alerts</div>
+            <div className="dashboard-stat-detail">Require attention</div>
+          </article>
+
+          <article className="dashboard-stat glass">
+            <div className="dashboard-stat-number">{areas.length}</div>
+            <div className="label">Monitored areas</div>
+            <div className="dashboard-stat-detail">Cebu City coverage</div>
+          </article>
+        </section>
+      </div>
     </>
   );
 }

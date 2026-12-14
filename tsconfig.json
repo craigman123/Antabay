@@ -11,5 +11,5 @@
     "esModuleInterop": true,
     "types": ["vite/client"]
   },
-  "include": ["resources/jsx/**/*.ts", "resources/jsx/**/*.tsx"]
+  "include": ["resources/jsx/**/*.ts", "resources/jsx/**/*.tsx", "resources/ts/types.ts"]
 }

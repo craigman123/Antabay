@@ -28,7 +28,19 @@ git clone https://github.com/craigman123/Antabay.git
 cd Antabay
 ```
 
-## 2. Install dependencies
+## 2.1 Allow these in C:/xampp/php/phpini
+```bash 
+
+extension=pgsql
+extension=zip
+extension=pgdo_sql
+extension=openssl
+extension=bmstring
+
+
+```
+
+## 2.2 Install dependencies
 
 ```bash
 composer install

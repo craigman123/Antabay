@@ -1,0 +1,452 @@
+/* Topbar design. Imported by app.css. */
+
+/* Base glass look */
+.topbar {
+  background: var(--glass-strong-bg);
+  -webkit-backdrop-filter: blur(var(--blur-strong)) saturate(140%);
+  backdrop-filter: blur(var(--blur-strong)) saturate(140%);
+  color: var(--ink);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  border-radius: var(--radius-lg);
+}
+
+/* Fallbacks */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar {
+    background: var(--glass-fallback-bg);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar {
+    background: var(--glass-reduced-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Layout and contents */
+.topbar {
+  position: relative;
+  z-index: 400;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 var(--space-4);
+  color: var(--ink);
+}
+.topbar h2 { font-size: 24px; line-height: 32px; font-weight: 700; color: var(--ink); margin: var(--radius-sm);}
+.topbar span { color: var(--ink-muted); }
+
+/* Map page: clear glass panel over the map. Colors/effects only. */
+body:has(.map-bg.interactive) .topbar {
+  border-radius: var(--radius-full);
+  min-height: var(--space-7);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
+  backdrop-filter: blur(var(--blur)) saturate(140%);
+  color: var(--ink);
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.map-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+  padding: 6px;
+}
+
+.map-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.map-toolbar-overflow {
+  mask-image: linear-gradient(to right, transparent, var(--white) 12px, var(--white) calc(100% - 12px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--white) 12px, var(--white) calc(100% - 12px), transparent);
+}
+
+.map-layer-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--cyan-800);
+  cursor: pointer;
+  transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.map-layer-button svg {
+  flex: none;
+  color: inherit;
+}
+
+.map-layer-label {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  transform: translateX(-4px);
+  /* 0.5s is intentional: label reveal timing requested for the layer toolbar. */
+  transition: max-width 500ms ease-in-out,
+    opacity 500ms ease-in-out,
+    transform 500ms ease-in-out,
+    margin-left 500ms ease-in-out;
+}
+
+.map-layer-button.active {
+  background: var(--cyan-600);
+  color: var(--white);
+  box-shadow: 0 4px 16px var(--active-glow);
+}
+
+.map-layer-button.active .map-layer-label {
+  max-width: 160px;
+  margin-left: var(--space-2);
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.map-layer-button:active {
+  transform: scale(0.98);
+}
+
+.map-toolbar-divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 var(--space-2);
+  flex: none;
+  background: var(--toolbar-divider);
+}
+
+.map-multi-button {
+  border: 1px solid transparent;
+}
+
+.map-multi-button.active {
+  background: var(--map-toolbar-hover);
+  color: var(--cyan-800);
+  border-color: var(--cyan-600);
+  box-shadow: none;
+}
+
+.map-multi-button.active .map-layer-label {
+  max-width: 160px;
+  margin-left: var(--space-2);
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body:has(.map-bg.interactive) .topbar {
+    background: var(--glass-fallback-bg);
+  }
+  body:has(.map-bg.interactive) .map-search,
+  body:has(.map-bg.interactive) .map-area-chip {
+    background: var(--glass-fallback-bg);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body:has(.map-bg.interactive) .topbar {
+    background: var(--glass-reduced-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body:has(.map-bg.interactive) .map-search,
+  body:has(.map-bg.interactive) .map-area-chip {
+    background: var(--glass-reduced-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Keep the topbar clickable when the layout sits on top of the map */
+.layout.on-map .topbar {
+  pointer-events: auto;
+}
+
+.map-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  width: min(50%, 420px);
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--glass-strong-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  -webkit-backdrop-filter: blur(var(--blur-strong)) saturate(140%);
+  backdrop-filter: blur(var(--blur-strong)) saturate(140%);
+  transition: box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+              border-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  margin: var(--space-2) 0;
+}
+
+.map-search > svg {
+  flex: none;
+  color: var(--cyan-700);
+}
+
+/* reset the global input styles inside the pill */
+.map-search input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  min-height: 46px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+
+.map-search input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.map-search:focus-within {
+  border-color: var(--cyan-500);
+  box-shadow: 0 0 0 3px var(--focus-ring), var(--glass-shadow);
+}
+
+.map-area-chip {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  min-height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(var(--blur-subtle)) saturate(140%);
+  backdrop-filter: blur(var(--blur-subtle)) saturate(140%);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+/* remove the browser's built-in clear button styling clash */
+.map-search input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.topbar-menu-button {
+  display: none;
+}
+
+.topbar-search-button {
+  display: none;
+}
+
+.topbar-search-close {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .topbar-menu-button {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    background: var(--glass-subtle-bg);
+    color: var(--cyan-800);
+    cursor: pointer;
+    transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .topbar-menu-button:hover,
+  .topbar-menu-button:focus-visible {
+    background: var(--hover-fill);
+  }
+
+  .topbar-menu-button:active {
+    transform: scale(0.98);
+  }
+
+  .topbar-search-button {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    background: var(--glass-subtle-bg);
+    color: var(--cyan-800);
+  }
+
+  .topbar-search-button:hover,
+  .topbar-search-button:focus-visible {
+    background: var(--hover-fill);
+  }
+
+  .topbar-search-button:active {
+    transform: scale(0.98);
+  }
+
+  .map-search {
+    position: absolute;
+    right: 0;
+    left: 0;
+    top: 0;
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    background: var(--glass-strong-bg);
+    -webkit-backdrop-filter: blur(var(--blur-strong)) saturate(140%);
+    backdrop-filter: blur(var(--blur-strong)) saturate(140%);
+    transform: scaleX(0);
+    transform-origin: right center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 500ms;
+  }
+
+  .map-search.is-open {
+    transform: scaleX(1);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s;
+  }
+
+  .map-search input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    min-height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    outline: 0;
+  }
+
+  .map-search input::placeholder {
+    color: var(--ink-muted);
+  }
+
+  .map-search:focus-within {
+    border-color: var(--cyan-500);
+    box-shadow: 0 0 0 3px var(--focus-ring), var(--glass-shadow);
+  }
+
+  .topbar-search-close {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--cyan-800);
+  }
+
+  .topbar-search-close:hover,
+  .topbar-search-close:focus-visible {
+    background: var(--hover-fill);
+  }
+
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .map-layer-button:not(.active):hover {
+    background: var(--map-toolbar-hover);
+  }
+
+  .map-layer-button:not(.active):hover .map-layer-label {
+    max-width: 160px;
+    margin-left: var(--space-2);
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.map-layer-button:not(.active):focus-visible .map-layer-label {
+  max-width: 160px;
+  margin-left: var(--space-2);
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.map-layer-button:focus-visible {
+  background: var(--map-toolbar-hover);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 800px) {
+  body:has(.map-bg.interactive) .topbar {
+    border-radius: calc(var(--radius-md) + var(--space-1));
+  }
+}
+
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) {
+  .map-search,
+  .map-search.is-open {
+    transform: none;
+    transition: opacity 150ms ease, visibility 0s;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .map-search {
+    background: var(--glass-fallback-bg);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .map-search {
+    background: var(--glass-reduced-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

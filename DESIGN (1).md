@@ -117,7 +117,8 @@ In dark mode the fallback fill is `rgba(8, 51, 68, 0.95)`.
 
 ## 5. Typography
 
-- Font: `Inter`, then `system-ui`, `-apple-system`, `Segoe UI`, `sans-serif`. Load web fonts only if needed, and always keep the fallback stack.
+- Font: `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif`. Load the Inter variable font for Windows and keep the platform fallbacks.
+- Apply `-webkit-font-smoothing: antialiased`; use `letter-spacing: -0.01em` for body text and `-0.02em` for headings.
 - Numbers (rainfall mm, water depth, time): use `font-variant-numeric: tabular-nums`.
 
 | Style | Size / line height | Weight | Use |
