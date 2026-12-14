@@ -1,0 +1,113 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\RainHour;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class RainWeatherApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_fresh_rain_response_includes_current_and_next_hours(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 14:00:00', 'Asia/Manila'));
+        $fetchedAt = CarbonImmutable::now('UTC');
+
+        RainHour::query()->create([
+            'source' => 'open-meteo',
+            'area' => 'Cebu City',
+            'forecast_time' => CarbonImmutable::parse('2026-12-15 14:00:00', 'Asia/Manila')->utc(),
+            'precipitation_mm' => 1.25,
+            'probability_percent' => 40,
+            'fetched_at' => $fetchedAt,
+        ]);
+        RainHour::query()->create([
+            'source' => 'open-meteo',
+            'area' => 'Cebu City',
+            'forecast_time' => CarbonImmutable::parse('2026-12-15 15:00:00', 'Asia/Manila')->utc(),
+            'precipitation_mm' => 3.5,
+            'probability_percent' => 55,
+            'fetched_at' => $fetchedAt,
+        ]);
+
+        $this->getJson('/api/weather/rain')
+            ->assertOk()
+            ->assertJson([
+                'status' => 'fresh',
+                'source' => 'Open-Meteo',
+                'current' => [
+                    'precipitation_mm' => 1.25,
+                ],
+            ])
+            ->assertJsonCount(1, 'next_12_hours');
+    }
+
+    public function test_stale_rain_response_is_marked_stale(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 14:00:00', 'Asia/Manila'));
+        $fetchedAt = CarbonImmutable::now('UTC')->subMinutes(31);
+
+        RainHour::query()->create([
+            'source' => 'open-meteo',
+            'area' => 'Cebu City',
+            'forecast_time' => CarbonImmutable::parse('2026-12-15 13:00:00', 'Asia/Manila')->utc(),
+            'precipitation_mm' => 0.2,
+            'probability_percent' => 20,
+            'fetched_at' => $fetchedAt,
+        ]);
+
+        $this->getJson('/api/weather/rain')
+            ->assertOk()
+            ->assertJsonPath('status', 'stale');
+    }
+
+    public function test_no_data_response_returns_no_numbers(): void
+    {
+        $this->getJson('/api/weather/rain')
+            ->assertOk()
+            ->assertExactJson([
+                'current' => null,
+                'next_12_hours' => [],
+                'fetched_at' => null,
+                'source' => 'Open-Meteo',
+                'status' => 'no_data',
+            ]);
+    }
+
+    public function test_null_values_remain_null_and_level_is_unknown(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 14:00:00', 'Asia/Manila'));
+        $fetchedAt = CarbonImmutable::now('UTC');
+
+        RainHour::query()->create([
+            'source' => 'open-meteo',
+            'area' => 'Cebu City',
+            'forecast_time' => CarbonImmutable::parse('2026-12-15 14:00:00', 'Asia/Manila')->utc(),
+            'precipitation_mm' => null,
+            'probability_percent' => null,
+            'fetched_at' => $fetchedAt,
+        ]);
+        RainHour::query()->create([
+            'source' => 'open-meteo',
+            'area' => 'Cebu City',
+            'forecast_time' => CarbonImmutable::parse('2026-12-15 15:00:00', 'Asia/Manila')->utc(),
+            'precipitation_mm' => null,
+            'probability_percent' => null,
+            'fetched_at' => $fetchedAt,
+        ]);
+
+        $this->getJson('/api/weather/rain')
+            ->assertOk()
+            ->assertJsonPath('current.precipitation_mm', null)
+            ->assertJsonPath('next_12_hours.0.level', 'unknown');
+    }
+}
