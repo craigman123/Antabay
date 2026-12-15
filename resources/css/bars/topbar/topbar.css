@@ -87,6 +87,60 @@ body:has(.map-bg.interactive) .topbar {
   box-shadow: var(--glass-shadow);
 }
 
+.map-mode-controls {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-subtle-bg);
+  box-shadow: var(--glass-shadow);
+}
+
+.map-mode-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.map-mode-button + .map-mode-button {
+  border-left: 1px solid var(--glass-border);
+}
+
+.map-mode-button.active {
+  background: var(--map-toolbar-hover);
+  color: var(--cyan-700);
+}
+
+.map-mode-button:hover,
+.map-mode-button:focus-visible {
+  background: var(--hover-fill);
+  color: var(--cyan-700);
+}
+
+.map-mode-button:focus-visible {
+  outline: 2px solid var(--cyan-400);
+  outline-offset: -3px;
+}
+
+.map-satellite-subtoggle {
+  height: 44px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-subtle-bg);
+  box-shadow: var(--glass-shadow);
+  pointer-events: auto;
+}
+
 .map-zoom-button {
   width: 44px;
   height: 44px;
@@ -250,7 +304,7 @@ body:has(.map-bg.interactive) .topbar {
   backdrop-filter: blur(var(--blur-strong)) saturate(140%);
   transition: box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
               border-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-  margin: var(--space-2) 0;
+  margin: var(--space-2) 0 var(--space-2) var(--space-2);
 }
 
 .map-search > svg {

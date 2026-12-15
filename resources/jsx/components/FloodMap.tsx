@@ -23,7 +23,10 @@ import {
   type RainMapResponse,
 } from '../../ts/rainStore';
 import { useMapControls } from '../MapControlsContext';
+import { useMapPanels } from '../MapPanelsContext';
 import { useMobileNav } from './AppLayout';
+import MapLibre3D from '../map/MapLibre3D';
+import { getFloodCircleStyle, getRainCircleStyle } from '../../ts/map/overlayStyles';
 
 export type MapArea = {
   name: string;
@@ -57,19 +60,32 @@ export default function FloodMap({
   const locationAccuracyRef = useRef<L.Circle | null>(null);
   const locationFirstFixRef = useRef(false);
   const locationFollowRef = useRef(true);
+  const threeDViewRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
   const [rainNotice, setRainNotice] = useState('');
   const [locationActive, setLocationActive] = useState(false);
   const [locationFollow, setLocationFollow] = useState(true);
   const [locationToast, setLocationToast] = useState('');
   const [locationAnnouncement, setLocationAnnouncement] = useState('');
   const [locationPosition, setLocationPosition] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationAccuracy, setLocationAccuracy] = useState(0);
   const [rainCardMode, setRainCardMode] = useState<'hidden' | 'loading' | 'error' | 'success'>('hidden');
   const [rainCardFading, setRainCardFading] = useState(false);
   const [rainProgress, setRainProgress] = useState(10);
   const [rainStep, setRainStep] = useState('Sending request');
   const [rainSlowNotice, setRainSlowNotice] = useState(false);
   const { setRainLoading } = useMobileNav();
-  const { register: registerMapControls, setCurrentZoom, unregister: unregisterMapControls } = useMapControls();
+  const { registerPanel, unregisterPanel } = useMapPanels();
+  const {
+    register: registerMapControls,
+    setCurrentZoom,
+    unregister: unregisterMapControls,
+    mapMode,
+    setMapMode,
+    satelliteTerrain,
+  } = useMapControls();
+  const previousMapModeRef = useRef(mapMode);
+  const baseTilesRef = useRef<L.TileLayer | null>(null);
+  const labelsLayerRef = useRef<L.TileLayer | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -82,9 +98,43 @@ export default function FloodMap({
     });
     mapRef.current = map;
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(map);
+    const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+    });
+    const fallbackStreets = () => {
+      if (baseTilesRef.current) map.removeLayer(baseTilesRef.current);
+      if (labelsLayerRef.current) map.removeLayer(labelsLayerRef.current);
+      baseTilesRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+      }).addTo(map);
+      setMapMode('streets');
+    };
+    streets.on('tileerror', fallbackStreets);
+    baseTilesRef.current = streets;
+
+    if (mapMode === 'satellite') {
+      const satellite = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 19,
+          attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+        },
+      );
+      const labels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 19,
+          attribution: 'Esri',
+        },
+      );
+      satellite.on('tileerror', fallbackStreets);
+      satellite.addTo(map);
+      labels.addTo(map);
+      baseTilesRef.current = satellite;
+      labelsLayerRef.current = labels;
+    } else {
+      streets.addTo(map);
+    }
 
     const zoomIn = () => map.zoomIn(1, {
       animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -115,6 +165,70 @@ export default function FloodMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    if (mapMode === '3d') {
+      if (previousMapModeRef.current !== '3d') {
+        const center = map.getCenter();
+        threeDViewRef.current = {
+          center: [center.lat, center.lng],
+          zoom: map.getZoom(),
+        };
+      }
+    } else if (previousMapModeRef.current === '3d' && threeDViewRef.current) {
+      map.setView(threeDViewRef.current.center, threeDViewRef.current.zoom, {
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      });
+      window.requestAnimationFrame(() => map.invalidateSize());
+    }
+    previousMapModeRef.current = mapMode;
+  }, [mapMode]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (baseTilesRef.current) map.removeLayer(baseTilesRef.current);
+    if (labelsLayerRef.current) {
+      map.removeLayer(labelsLayerRef.current);
+      labelsLayerRef.current = null;
+    }
+
+    if (mapMode === 'satellite') {
+      const satellite = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 19,
+          attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+        },
+      );
+      const labels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 19,
+          attribution: 'Esri',
+        },
+      );
+      satellite.on('tileerror', () => {
+        if (baseTilesRef.current) map.removeLayer(baseTilesRef.current);
+        if (labelsLayerRef.current) map.removeLayer(labelsLayerRef.current);
+        baseTilesRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+        }).addTo(map);
+        setMapMode('streets');
+      });
+      satellite.addTo(map);
+      labels.addTo(map);
+      baseTilesRef.current = satellite;
+      labelsLayerRef.current = labels;
+    } else {
+      baseTilesRef.current = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+      }).addTo(map);
+    }
+  }, [mapMode, setMapMode]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
 
     const removeLocation = () => {
       if (locationWatchRef.current !== null && navigator.geolocation) {
@@ -131,6 +245,7 @@ export default function FloodMap({
       }
       locationFirstFixRef.current = false;
       setLocationPosition(null);
+      setLocationAccuracy(0);
     };
 
     const stopLocation = (message?: string) => {
@@ -164,6 +279,7 @@ export default function FloodMap({
           const longitude = position.coords.longitude;
           const accuracy = getLocationAccuracyRadius(position.coords.accuracy);
           setLocationPosition({ latitude, longitude });
+          setLocationAccuracy(accuracy);
 
           if (locationDotRef.current) map.removeLayer(locationDotRef.current);
           if (locationAccuracyRef.current) map.removeLayer(locationAccuracyRef.current);
@@ -264,19 +380,22 @@ export default function FloodMap({
     };
     const labels = { low: 'Low', medium: 'Watch', high: 'Danger' };
 
-    const markers = areas.map((area) => L.circleMarker([area.lat, area.lng], {
-      radius: 14,
-      color: colors[area.risk],
-      fillColor: colors[area.risk],
+    const markers = areas.map((area) => {
+      const style = getFloodCircleStyle(area.risk, mapMode === 'satellite');
+      return L.circleMarker([area.lat, area.lng], {
+      radius: style.radius,
+      color: style.color,
+      fillColor: style.fillColor,
       fillOpacity: 0.5,
-    }).bindPopup(
-      `<strong>${area.name}</strong><br />Rainfall: ${area.rainfall} mm<br />Risk: ${labels[area.risk]}`,
-    ).addTo(map));
+      }).bindPopup(
+        `<strong>${area.name}</strong><br />Rainfall: ${area.rainfall} mm<br />Risk: ${labels[area.risk]}`,
+      ).addTo(map);
+    });
 
     return () => {
       markers.forEach((marker) => marker.remove());
     };
-  }, [areas, floodLayerEnabled]);
+  }, [areas, floodLayerEnabled, mapMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -315,13 +434,14 @@ export default function FloodMap({
       const group = L.layerGroup();
       data.areas.forEach((area) => {
         const nullData = area.current_mm === null;
+        const rainStyle = getRainCircleStyle(nullData ? 'unknown' : area.level, mapMode === 'satellite');
         const updatedMinutes = area.fetched_at
           ? Math.max(0, Math.floor((Date.now() - new Date(area.fetched_at).getTime()) / 60000))
           : null;
         const marker = L.circleMarker([area.latitude, area.longitude], {
-          radius: 18,
-          color: nullData ? styles.getPropertyValue('--rain-nodata').trim() : rainColors[area.level],
-          fillColor: nullData ? styles.getPropertyValue('--rain-nodata').trim() : rainColors[area.level],
+          radius: rainStyle.radius,
+          color: rainStyle.color,
+          fillColor: rainStyle.fillColor,
           fillOpacity: nullData ? 0 : 0.55,
           weight: nullData ? 2 : 1,
           dashArray: nullData ? '4 3' : undefined,
@@ -501,11 +621,104 @@ export default function FloodMap({
       removeRainGroup();
       rainActiveRef.current = false;
     };
-  }, [rainLayerEnabled]);
+  }, [rainLayerEnabled, mapMode]);
+
+  useEffect(() => {
+    if (!rainLayerEnabled) {
+      unregisterPanel('rain');
+      unregisterPanel('loading');
+      return;
+    }
+
+    registerPanel('rain', (
+      <aside className="rain-map-legend glass-subtle" aria-label="Rain level legend">
+        <strong>Rain level (forecast)</strong>
+        <span><i className="rain-key rain-none" />None</span>
+        <span><i className="rain-key rain-light" />Light</span>
+        <span><i className="rain-key rain-moderate" />Moderate</span>
+        <span><i className="rain-key rain-heavy" />Heavy</span>
+        <span><i className="rain-key rain-intense" />Intense</span>
+        <small>Weather data by Open-Meteo.com</small>
+        <small>Rain forecast estimate, not a flood report</small>
+      </aside>
+    ));
+
+    if (rainCardMode === 'hidden') {
+      unregisterPanel('loading');
+      return () => {
+        unregisterPanel('rain');
+        unregisterPanel('loading');
+      };
+    }
+
+    registerPanel('loading', rainCardMode === 'error' ? (
+      <aside className="rain-loading-card rain-loading-error glass-subtle" role="status">
+        <strong>Rain data could not be loaded.</strong>
+        <button type="button" className="rain-retry-button" onClick={() => rainRetryRef.current?.()}>
+          Retry
+        </button>
+      </aside>
+    ) : (
+      <aside className={`rain-loading-card glass-subtle${rainCardFading ? ' is-fading' : ''}`}>
+        <strong>Loading rain data</strong>
+        <div
+          className="rain-progress-track"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={rainProgress}
+        >
+          <div className="rain-progress-bar" style={{ width: `${rainProgress}%` }} />
+        </div>
+        <div className="rain-progress-text">
+          {rainProgress}% - <span aria-live="polite" aria-atomic="true">{rainStep}</span>
+        </div>
+        {rainSlowNotice && rainCardMode === 'loading' && (
+          <div className="rain-slow-notice">
+            The server may be waking up. This can take up to a minute.
+          </div>
+        )}
+      </aside>
+    ));
+
+    return () => {
+      unregisterPanel('rain');
+      unregisterPanel('loading');
+    };
+  }, [
+    rainLayerEnabled,
+    rainCardMode,
+    rainCardFading,
+    rainProgress,
+    rainStep,
+    rainSlowNotice,
+    registerPanel,
+    unregisterPanel,
+  ]);
 
   return (
     <>
-      <div ref={containerRef} className="flood-map" />
+      <div
+        ref={containerRef}
+        className={`flood-map${mapMode === '3d' ? ' is-3d' : ''}`}
+      />
+      {mapMode === '3d' && (
+        <MapLibre3D
+          areas={areas}
+          center={threeDViewRef.current?.center ?? [10.3157, 123.8854]}
+          zoom={threeDViewRef.current?.zoom ?? 12}
+          satellite={satelliteTerrain}
+          floodEnabled={floodLayerEnabled}
+          rainEnabled={rainLayerEnabled}
+          location={locationPosition
+            ? { ...locationPosition, accuracy: locationAccuracy }
+            : null}
+          onCameraChange={(center, zoom) => {
+            threeDViewRef.current = { center, zoom };
+          }}
+          onUnavailable={() => setMapMode('streets')}
+        />
+      )}
       <button
         type="button"
         className={[
@@ -556,54 +769,6 @@ export default function FloodMap({
         <aside className="rain-map-notice glass-subtle" role="status">
           {rainNotice}
         </aside>
-      )}
-      {rainLayerEnabled && (
-        <div className={`rain-bottom-panel${rainCardFading ? ' is-fading' : ''}`}>
-          {rainCardMode !== 'hidden' && (
-            rainCardMode === 'error' ? (
-              <aside className="rain-loading-card rain-loading-error glass-subtle" role="status">
-                <strong>Rain data could not be loaded.</strong>
-                <button type="button" className="rain-retry-button" onClick={() => rainRetryRef.current?.()}>
-                  Retry
-                </button>
-              </aside>
-            ) : (
-              <aside className="rain-loading-card glass-subtle" role="status">
-                <strong>Loading rain data</strong>
-                <div
-                  className="rain-progress-track"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={rainProgress}
-                >
-                  <div
-                    className="rain-progress-bar"
-                    style={{ width: `${rainProgress}%` }}
-                  />
-                </div>
-                <div className="rain-progress-text">
-                  {rainProgress}% - <span aria-live="polite" aria-atomic="true">{rainStep}</span>
-                </div>
-                {rainSlowNotice && rainCardMode === 'loading' && (
-                  <div className="rain-slow-notice">
-                    The server may be waking up. This can take up to a minute.
-                  </div>
-                )}
-              </aside>
-            )
-          )}
-          <aside className="rain-map-legend glass-subtle" aria-label="Rain level legend">
-            <strong>Rain level (forecast)</strong>
-            <span><i className="rain-key rain-none" />None</span>
-            <span><i className="rain-key rain-light" />Light</span>
-            <span><i className="rain-key rain-moderate" />Moderate</span>
-            <span><i className="rain-key rain-heavy" />Heavy</span>
-            <span><i className="rain-key rain-intense" />Intense</span>
-            <small>Weather data by Open-Meteo.com</small>
-            <small>Rain forecast estimate, not a flood report</small>
-          </aside>
-        </div>
       )}
     </>
   );

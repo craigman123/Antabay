@@ -1,10 +1,15 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
+import { readMapMode, writeMapMode, type MapModeId } from '../ts/map/mapModes';
 
 type MapControlsContextValue = {
   ready: boolean;
   currentZoom: number;
   minZoom: number;
   maxZoom: number;
+  mapMode: MapModeId;
+  setMapMode: (mode: MapModeId) => void;
+  satelliteTerrain: boolean;
+  setSatelliteTerrain: (enabled: boolean) => void;
   zoomIn: (() => void) | null;
   zoomOut: (() => void) | null;
   register: (controls: {
@@ -28,6 +33,8 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
     maxZoom: number;
     zoomIn: (() => void) | null;
     zoomOut: (() => void) | null;
+    mapMode: MapModeId;
+    satelliteTerrain: boolean;
   }>({
     ready: false,
     currentZoom: 12,
@@ -35,7 +42,18 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
     maxZoom: 18,
     zoomIn: null,
     zoomOut: null,
+    mapMode: readMapMode(),
+    satelliteTerrain: false,
   });
+
+  const setMapMode = (mode: MapModeId) => {
+    const normalized = writeMapMode(mode);
+    setControls((current) => ({ ...current, mapMode: normalized }));
+  };
+
+  const setSatelliteTerrain = (enabled: boolean) => {
+    setControls((current) => ({ ...current, satelliteTerrain: enabled }));
+  };
 
   const register = (next: {
     zoomIn: () => void;
@@ -43,14 +61,15 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
     currentZoom: number;
     minZoom: number;
     maxZoom: number;
-  }) => setControls({
+  }) => setControls((current) => ({
+    ...current,
     ready: true,
     currentZoom: next.currentZoom,
     minZoom: next.minZoom,
     maxZoom: next.maxZoom,
     zoomIn: next.zoomIn,
     zoomOut: next.zoomOut,
-  });
+  }));
 
   const unregister = () => setControls({
     ready: false,
@@ -59,6 +78,8 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
     maxZoom: 18,
     zoomIn: null,
     zoomOut: null,
+    mapMode: readMapMode(),
+    satelliteTerrain: false,
   });
 
   const setCurrentZoom = (zoom: number) => setControls((current) => ({
@@ -72,6 +93,8 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
       register,
       setCurrentZoom,
       unregister,
+      setMapMode,
+      setSatelliteTerrain,
     }}>
       {children}
     </MapControlsContext.Provider>

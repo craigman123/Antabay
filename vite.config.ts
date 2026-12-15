@@ -18,6 +18,15 @@ export default defineConfig({
         }),
         react(),
     ],
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    maplibre: ['maplibre-gl'],
+                },
+            },
+        },
+    },
     test: {
         include: ['tests/Frontend/**/*.test.{ts,tsx}'],
     },

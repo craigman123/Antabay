@@ -12,6 +12,9 @@ import {
   OctagonAlert,
   Plus,
   Minus,
+  Map as MapIcon,
+  Satellite,
+  Box,
   Search,
   TriangleAlert,
   Waves,
@@ -21,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useMobileNav } from '../components/AppLayout';
 import { useMapControls } from '../MapControlsContext';
+import { useMapPanels } from '../MapPanelsContext';
 import {
   MAP_LAYER_IDS,
   createMapLayerSaveGuard,
@@ -48,7 +52,12 @@ export default function MapPage() {
     maxZoom,
     zoomIn,
     zoomOut,
+    mapMode,
+    setMapMode,
+    satelliteTerrain,
+    setSatelliteTerrain,
   } = useMapControls();
+  const { registerPanel, unregisterPanel } = useMapPanels();
   const layers: { id: string; label: string; Icon: LucideIcon }[] = [
     { id: 'flood', label: 'Flood Perception', Icon: Waves },
     { id: 'wind', label: 'Wind Perception', Icon: Wind },
@@ -144,6 +153,22 @@ export default function MapPage() {
     });
     writeMapLayerState({ layers, multi: multiLayerMode });
   }, [floodLayerEnabled, rainLayerEnabled, activeLayers, multiLayerMode]);
+
+  useEffect(() => {
+    if (!floodLayerEnabled) {
+      unregisterPanel('flood');
+      return;
+    }
+    registerPanel('flood', (
+      <aside className="map-legend glass-subtle" aria-label="Flood risk legend">
+        <span className="legend-item legend-low"><CircleCheck size={16} strokeWidth={1.75} aria-hidden="true" />Low</span>
+        <span className="legend-item legend-watch"><Circle size={16} strokeWidth={1.75} aria-hidden="true" />Watch</span>
+        <span className="legend-item legend-warning"><TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />Warning</span>
+        <span className="legend-item legend-danger"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />Danger</span>
+      </aside>
+    ));
+    return () => unregisterPanel('flood');
+  }, [floodLayerEnabled, registerPanel, unregisterPanel]);
 
   const handleLayerClick = (id: string) => {
     setRecentlyActivated(id as MapLayerId);
@@ -244,6 +269,48 @@ export default function MapPage() {
           </button>
         </div>
         {mapReady && (
+          <div className="map-mode-controls" role="group" aria-label="Map mode">
+            <button
+              type="button"
+              className={`map-mode-button${mapMode === 'streets' ? ' active' : ''}`}
+              aria-label="Streets map mode"
+              aria-pressed={mapMode === 'streets'}
+              onClick={() => setMapMode('streets')}
+            >
+              <MapIcon size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`map-mode-button${mapMode === 'satellite' ? ' active' : ''}`}
+              aria-label="Satellite map mode"
+              aria-pressed={mapMode === 'satellite'}
+              onClick={() => setMapMode('satellite')}
+            >
+              <Satellite size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`map-mode-button${mapMode === '3d' ? ' active' : ''}`}
+              aria-label="3D map mode"
+              aria-pressed={mapMode === '3d'}
+              onClick={() => setMapMode('3d')}
+            >
+              <Box size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {mapReady && mapMode === '3d' && (
+          <button
+            type="button"
+            className={`map-mode-button map-satellite-subtoggle${satelliteTerrain ? ' active' : ''}`}
+            aria-label="Satellite terrain"
+            aria-pressed={satelliteTerrain}
+            onClick={() => setSatelliteTerrain(!satelliteTerrain)}
+          >
+            <Satellite size={20} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
+        {mapReady && (
           <div className="map-zoom-controls" role="group" aria-label="Map zoom controls">
             <button
               type="button"
@@ -303,14 +370,6 @@ export default function MapPage() {
         </div>
       </header>
 
-      {floodLayerEnabled && (
-        <aside className="map-legend glass-subtle" aria-label="Flood risk legend">
-          <span className="legend-item legend-low"><CircleCheck size={16} strokeWidth={1.75} aria-hidden="true" />Low</span>
-          <span className="legend-item legend-watch"><Circle size={16} strokeWidth={1.75} aria-hidden="true" />Watch</span>
-          <span className="legend-item legend-warning"><TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />Warning</span>
-          <span className="legend-item legend-danger"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />Danger</span>
-        </aside>
-      )}
     </>
   );
 }
