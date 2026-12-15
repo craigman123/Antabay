@@ -19,6 +19,9 @@ import {
 import type { ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import FloodMap, { type MapArea } from './FloodMap';
+import { MapControlsProvider } from '../MapControlsContext';
+import { MapPanelsProvider } from '../MapPanelsContext';
+import { readMapLayerState } from '../../ts/mapLayerPreference';
 import type { SharedPageProps } from '../../ts/types';
 
 type NavItem = {
@@ -80,8 +83,12 @@ type MobileNavContextValue = {
   toggleMobileMenu: () => void;
   closeMobileMenu: (returnFocus?: boolean) => void;
   menuButtonRef: RefObject<HTMLButtonElement | null>;
+  floodLayerEnabled: boolean;
+  setFloodLayerEnabled: (enabled: boolean) => void;
   rainLayerEnabled: boolean;
   setRainLayerEnabled: (enabled: boolean) => void;
+  rainLoading: boolean;
+  setRainLoading: (loading: boolean) => void;
 };
 
 export const MobileNavContext = createContext<MobileNavContextValue | null>(null);
@@ -104,7 +111,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [rainLayerEnabled, setRainLayerEnabled] = useState(false);
+  const [initialLayers] = useState(() => readMapLayerState().layers);
+  const [floodLayerEnabled, setFloodLayerEnabled] = useState(() => initialLayers.includes('flood'));
+  const [rainLayerEnabled, setRainLayerEnabled] = useState(() => initialLayers.includes('rain'));
+  const [rainLoading, setRainLoading] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const authUser = page.props.auth?.user ?? null;
@@ -192,14 +202,24 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     toggleMobileMenu: () => setMobileMenuOpen((open) => !open),
     closeMobileMenu,
     menuButtonRef,
+    floodLayerEnabled,
+    setFloodLayerEnabled,
     rainLayerEnabled,
     setRainLayerEnabled,
+    rainLoading,
+    setRainLoading,
   };
 
   return (
+    <MapControlsProvider>
+    <MapPanelsProvider>
     <MobileNavContext.Provider value={mobileNavContext}>
       <div className={`map-bg ${onMap ? 'interactive' : ''}`}>
-        <FloodMap areas={areas} rainLayerEnabled={rainLayerEnabled} />
+        <FloodMap
+          areas={areas}
+          floodLayerEnabled={floodLayerEnabled}
+          rainLayerEnabled={rainLayerEnabled}
+        />
       </div>
 
       <div className={`layout ${onMap ? 'on-map' : ''}`}>
@@ -276,5 +296,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <main className="main">{children}</main>
       </div>
     </MobileNavContext.Provider>
+    </MapPanelsProvider>
+    </MapControlsProvider>
   );
 }

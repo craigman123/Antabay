@@ -10,6 +10,8 @@ import {
   LayersPlus,
   Menu,
   OctagonAlert,
+  Plus,
+  Minus,
   Search,
   TriangleAlert,
   Waves,
@@ -18,26 +20,52 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMobileNav } from '../components/AppLayout';
+import { useMapControls } from '../MapControlsContext';
+import {
+  MAP_LAYER_IDS,
+  createMapLayerSaveGuard,
+  readMapLayerState,
+  writeMapLayerState,
+  type MapLayerId,
+  type MapLayerState,
+} from '../../ts/mapLayerPreference';
 
 export default function MapPage() {
   const {
     mobileMenuOpen,
     toggleMobileMenu,
     menuButtonRef,
+    floodLayerEnabled,
+    setFloodLayerEnabled,
     rainLayerEnabled,
     setRainLayerEnabled,
+    rainLoading,
   } = useMobileNav();
+  const {
+    ready: mapReady,
+    currentZoom,
+    minZoom,
+    maxZoom,
+    zoomIn,
+    zoomOut,
+  } = useMapControls();
   const layers: { id: string; label: string; Icon: LucideIcon }[] = [
     { id: 'flood', label: 'Flood Perception', Icon: Waves },
-    { id: 'wind', label: 'Wind Precipitation', Icon: Wind },
+    { id: 'wind', label: 'Wind Perception', Icon: Wind },
     { id: 'rain', label: 'Rain View', Icon: CloudRain },
     { id: 'disaster', label: 'Disaster View', Icon: TriangleAlert },
     { id: 'history', label: 'Histories', Icon: History },
     { id: 'earthquakes', label: 'Recent Earthquakes', Icon: Activity },
   ];
-  const [activeLayers, setActiveLayers] = useState<Set<string>>(() => new Set(['flood']));
-  const [recentlyActivated, setRecentlyActivated] = useState('flood');
-  const [multiLayerMode, setMultiLayerMode] = useState(false);
+  const [initialMapLayerState] = useState<MapLayerState>(() => readMapLayerState());
+  const [activeLayers, setActiveLayers] = useState<Set<string>>(
+    () => new Set(initialMapLayerState.layers.filter((id) => id !== 'flood' && id !== 'rain')),
+  );
+  const [recentlyActivated, setRecentlyActivated] = useState<MapLayerId>(
+    () => initialMapLayerState.layers[initialMapLayerState.layers.length - 1] ?? 'flood',
+  );
+  const [multiLayerMode, setMultiLayerMode] = useState(initialMapLayerState.multi);
+  const skipInitialMapLayerSave = useRef(createMapLayerSaveGuard()).current;
   const [toolbarOverflows, setToolbarOverflows] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -107,16 +135,36 @@ export default function MapPage() {
     });
   };
 
+  useEffect(() => {
+    if (skipInitialMapLayerSave()) return;
+    const layers = MAP_LAYER_IDS.filter((id) => {
+      if (id === 'flood') return floodLayerEnabled;
+      if (id === 'rain') return rainLayerEnabled;
+      return activeLayers.has(id);
+    });
+    writeMapLayerState({ layers, multi: multiLayerMode });
+  }, [floodLayerEnabled, rainLayerEnabled, activeLayers, multiLayerMode]);
+
   const handleLayerClick = (id: string) => {
-    setRecentlyActivated(id);
+    setRecentlyActivated(id as MapLayerId);
+
+    if (!multiLayerMode) {
+      setActiveLayers(id === 'flood' || id === 'rain' ? new Set() : new Set([id]));
+      setFloodLayerEnabled(id === 'flood');
+      setRainLayerEnabled(id === 'rain');
+      return;
+    }
+
     if (id === 'rain') {
       setRainLayerEnabled(!rainLayerEnabled);
       return;
     }
-    if (!multiLayerMode) {
-      setActiveLayers(new Set([id]));
+
+    if (id === 'flood') {
+      setFloodLayerEnabled(!floodLayerEnabled);
       return;
     }
+
     setActiveLayers((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -126,12 +174,13 @@ export default function MapPage() {
   };
 
   const toggleMultiLayerMode = () => {
-    setMultiLayerMode((current) => {
-      if (current) {
-        setActiveLayers(new Set([recentlyActivated]));
-      }
-      return !current;
-    });
+    if (multiLayerMode) {
+      const keep = recentlyActivated;
+      setActiveLayers(keep === 'flood' || keep === 'rain' ? new Set() : new Set([keep]));
+      setFloodLayerEnabled(keep === 'flood');
+      setRainLayerEnabled(keep === 'rain');
+    }
+    setMultiLayerMode(!multiLayerMode);
   };
 
   return (
@@ -162,9 +211,10 @@ export default function MapPage() {
             <button
               key={id}
               type="button"
-              className={`icon-btn map-layer-button${id === 'rain' ? (rainLayerEnabled ? ' active' : '') : (activeLayers.has(id) ? ' active' : '')}`}
+              className={`icon-btn map-layer-button${id === 'rain' ? (rainLayerEnabled ? ' active' : '') : id === 'flood' ? (floodLayerEnabled ? ' active' : '') : (activeLayers.has(id) ? ' active' : '')}`}
               aria-label={label}
-              aria-pressed={id === 'rain' ? rainLayerEnabled : activeLayers.has(id)}
+              aria-pressed={id === 'rain' ? rainLayerEnabled : id === 'flood' ? floodLayerEnabled : activeLayers.has(id)}
+              aria-busy={id === 'rain' && rainLoading ? true : undefined}
               onClick={(event) => {
                 handleLayerClick(id);
                 scrollButtonIntoView(event.currentTarget);
@@ -193,6 +243,30 @@ export default function MapPage() {
             <span className="map-layer-label">Multi-layer</span>
           </button>
         </div>
+        {mapReady && (
+          <div className="map-zoom-controls" role="group" aria-label="Map zoom controls">
+            <button
+              type="button"
+              className="map-zoom-button"
+              aria-label="Zoom in"
+              aria-disabled={currentZoom >= maxZoom}
+              disabled={currentZoom >= maxZoom}
+              onClick={() => zoomIn?.()}
+            >
+              <Plus size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="map-zoom-button"
+              aria-label="Zoom out"
+              aria-disabled={currentZoom <= minZoom}
+              disabled={currentZoom <= minZoom}
+              onClick={() => zoomOut?.()}
+            >
+              <Minus size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <button
           ref={mobileSearchButtonRef}
           type="button"
@@ -229,22 +303,12 @@ export default function MapPage() {
         </div>
       </header>
 
-      <aside className="map-legend glass-subtle" aria-label="Flood risk legend">
-        <span className="legend-item legend-low"><CircleCheck size={16} strokeWidth={1.75} aria-hidden="true" />Low</span>
-        <span className="legend-item legend-watch"><Circle size={16} strokeWidth={1.75} aria-hidden="true" />Watch</span>
-        <span className="legend-item legend-warning"><TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />Warning</span>
-        <span className="legend-item legend-danger"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />Danger</span>
-      </aside>
-      {rainLayerEnabled && (
-        <aside className="rain-map-legend glass-subtle" aria-label="Rain level legend">
-          <strong>Rain level (forecast)</strong>
-          <span><i className="rain-key rain-none" />None</span>
-          <span><i className="rain-key rain-light" />Light</span>
-          <span><i className="rain-key rain-moderate" />Moderate</span>
-          <span><i className="rain-key rain-heavy" />Heavy</span>
-          <span><i className="rain-key rain-intense" />Intense</span>
-          <small>Weather data by Open-Meteo.com</small>
-          <small>Rain forecast estimate, not a flood report</small>
+      {floodLayerEnabled && (
+        <aside className="map-legend glass-subtle" aria-label="Flood risk legend">
+          <span className="legend-item legend-low"><CircleCheck size={16} strokeWidth={1.75} aria-hidden="true" />Low</span>
+          <span className="legend-item legend-watch"><Circle size={16} strokeWidth={1.75} aria-hidden="true" />Watch</span>
+          <span className="legend-item legend-warning"><TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />Warning</span>
+          <span className="legend-item legend-danger"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />Danger</span>
         </aside>
       )}
     </>

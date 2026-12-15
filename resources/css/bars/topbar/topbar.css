@@ -43,7 +43,7 @@
 body:has(.map-bg.interactive) .topbar {
   border-radius: var(--radius-full);
   min-height: var(--space-7);
-  background: var(--glass-bg);
+  background: var(--glass-subtle-bg);
   -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
   backdrop-filter: blur(var(--blur)) saturate(140%);
   color: var(--ink);
@@ -73,6 +73,51 @@ body:has(.map-bg.interactive) .topbar {
 .map-toolbar-overflow {
   mask-image: linear-gradient(to right, transparent, var(--white) 12px, var(--white) calc(100% - 12px), transparent);
   -webkit-mask-image: linear-gradient(to right, transparent, var(--white) 12px, var(--white) calc(100% - 12px), transparent);
+}
+
+.map-zoom-controls {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-subtle-bg);
+  box-shadow: var(--glass-shadow);
+}
+
+.map-zoom-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.map-zoom-button + .map-zoom-button {
+  border-left: 1px solid var(--glass-border);
+}
+
+.map-zoom-button:hover:not(:disabled),
+.map-zoom-button:focus-visible {
+  background: var(--hover-fill);
+  color: var(--cyan-800);
+}
+
+.map-zoom-button:focus-visible {
+  outline: 2px solid var(--cyan-400);
+  outline-offset: -3px;
+}
+
+.map-zoom-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .map-layer-button {
@@ -426,6 +471,14 @@ body:has(.map-bg.interactive) .topbar {
 @media (max-width: 800px) {
   body:has(.map-bg.interactive) .topbar {
     border-radius: calc(var(--radius-md) + var(--space-1));
+  }
+
+  body:has(.map-bg.interactive) .topbar-search-button {
+    margin-left: 0;
+  }
+
+  body:has(.map-bg.interactive) .map-zoom-controls {
+    height: 44px;
   }
 }
 

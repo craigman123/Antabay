@@ -569,7 +569,7 @@
 
 /* Map page: clear glass panel over the map. Colors/effects only. */
 body:has(.map-bg.interactive) .sidebar {
-  background: var(--glass-bg);
+  background: var(--glass-subtle-bg);
   -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
   backdrop-filter: blur(var(--blur)) saturate(140%);
   color: var(--ink);

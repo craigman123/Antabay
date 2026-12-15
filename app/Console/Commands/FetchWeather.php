@@ -59,7 +59,19 @@ class FetchWeather extends Command
                 return self::FAILURE;
             }
 
-            DB::transaction(function () use ($payload, $source, $areas, $timezone, $fetchedAt): void {
+            $locations = null;
+            if (count($areas) === 1) {
+                $locations = array_is_list($payload) && isset($payload[0])
+                    ? [$payload[0]]
+                    : [$payload];
+            } elseif (array_is_list($payload)) {
+                $locations = $payload;
+            } else {
+                Log::warning('Open-Meteo weather fetch returned invalid multi-location JSON');
+                return self::FAILURE;
+            }
+
+            DB::transaction(function () use ($payload, $locations, $source, $areas, $timezone, $fetchedAt): void {
                 WeatherFetch::query()->create([
                     'source' => $source,
                     'raw' => $payload,
@@ -67,12 +79,22 @@ class FetchWeather extends Command
                 ]);
 
                 $rows = [];
-                $currents = isset($payload['current'][0]) ? $payload['current'] : [$payload['current'] ?? null];
-                $hourlies = isset($payload['hourly'][0]) ? $payload['hourly'] : [$payload['hourly'] ?? null];
-
                 foreach ($areas as $index => $area) {
                     $areaName = $area['name'];
-                    $hourly = is_array($hourlies[$index] ?? null) ? $hourlies[$index] : [];
+                    $location = $locations[$index] ?? null;
+                    if (! is_array($location)) {
+                        Log::warning('Missing weather data for area', ['area' => $areaName]);
+                        continue;
+                    }
+
+                    $hasCurrent = is_array($location['current'] ?? null);
+                    $hasHourly = is_array($location['hourly'] ?? null);
+                    if (! $hasCurrent && ! $hasHourly) {
+                        Log::warning('Missing weather data for area', ['area' => $areaName]);
+                        continue;
+                    }
+
+                    $hourly = is_array($location['hourly'] ?? null) ? $location['hourly'] : [];
                     $times = is_array($hourly['time'] ?? null) ? $hourly['time'] : [];
                     $precipitation = is_array($hourly['precipitation'] ?? null) ? $hourly['precipitation'] : [];
                     $probability = is_array($hourly['precipitation_probability'] ?? null)
@@ -93,7 +115,7 @@ class FetchWeather extends Command
                         ];
                     }
 
-                    $current = is_array($currents[$index] ?? null) ? $currents[$index] : [];
+                    $current = is_array($location['current'] ?? null) ? $location['current'] : [];
                     $currentTime = $current['time'] ?? null;
                     if (is_string($currentTime)) {
                         $currentForecastTime = CarbonImmutable::parse($currentTime, $timezone)->utc();

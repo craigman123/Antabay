@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isInsidePhilippines } from './philippinesBounds';
+import { isInsidePhilippines } from '../../resources/ts/philippinesBounds';
 
 describe('isInsidePhilippines', () => {
   it('accepts a point inside the Philippines bounds', () => {

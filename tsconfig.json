@@ -9,7 +9,10 @@
     "noEmit": true,
     "isolatedModules": true,
     "esModuleInterop": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "vitest/globals"],
+    "paths": {
+      "@/*": ["./resources/jsx/*"]
+    }
   },
-  "include": ["resources/jsx/**/*.ts", "resources/jsx/**/*.tsx", "resources/ts/types.ts"]
+  "include": ["resources/jsx/**/*.ts", "resources/jsx/**/*.tsx", "resources/ts/**/*.ts", "tests/Frontend/**/*.ts", "tests/Frontend/**/*.tsx"]
 }

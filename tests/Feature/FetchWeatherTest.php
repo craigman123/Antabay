@@ -15,23 +15,29 @@ class FetchWeatherTest extends TestCase
 
     public function test_weather_command_fetches_and_stores_hours_and_current_reading(): void
     {
-        Http::fake([
-            'https://api.open-meteo.com/v1/forecast*' => Http::response([
+        $times = [
+            '2026-12-15T14:00',
+            '2026-12-15T15:00',
+        ];
+        $locations = [];
+        for ($index = 0; $index < 7; $index++) {
+            $locations[] = [
                 'timezone' => 'Asia/Manila',
                 'current' => [
                     'time' => '2026-12-15T14:00',
-                    'precipitation' => 1.25,
-                    'rain' => 1.25,
+                    'precipitation' => $index + 0.25,
+                    'rain' => $index + 0.25,
                 ],
                 'hourly' => [
-                    'time' => [
-                        '2026-12-15T14:00',
-                        '2026-12-15T15:00',
-                    ],
-                    'precipitation' => [1.25, null],
-                    'precipitation_probability' => [40, null],
+                    'time' => $times,
+                    'precipitation' => [$index + 0.25, null],
+                    'precipitation_probability' => [40 + $index, null],
                 ],
-            ], 200),
+            ];
+        }
+
+        Http::fake([
+            'https://api.open-meteo.com/v1/forecast*' => Http::response($locations, 200),
         ]);
 
         $this->artisan('weather:fetch')
@@ -56,8 +62,15 @@ class FetchWeatherTest extends TestCase
         $this->assertDatabaseHas('rain_hours', [
             'source' => 'open-meteo',
             'area' => 'Cebu City',
-            'precipitation_mm' => 1.25,
+            'precipitation_mm' => 0.25,
             'probability_percent' => 40,
+        ]);
+
+        $this->assertDatabaseHas('rain_hours', [
+            'source' => 'open-meteo',
+            'area' => 'Mandaue',
+            'precipitation_mm' => 1.25,
+            'probability_percent' => 41,
         ]);
 
         $this->assertDatabaseHas('rain_hours', [
@@ -70,6 +83,10 @@ class FetchWeatherTest extends TestCase
 
     public function test_weather_command_upserts_without_duplicate_hours(): void
     {
+        config(['rain_areas' => [
+            ['name' => 'Cebu City', 'latitude' => 10.3157, 'longitude' => 123.8854],
+        ]]);
+
         Http::fake([
             'https://api.open-meteo.com/v1/forecast*' => Http::response([
                 'current' => [
@@ -123,6 +140,10 @@ class FetchWeatherTest extends TestCase
 
     public function test_raw_fetches_older_than_seven_days_are_deleted(): void
     {
+        config(['rain_areas' => [
+            ['name' => 'Cebu City', 'latitude' => 10.3157, 'longitude' => 123.8854],
+        ]]);
+
         Http::fake([
             'https://api.open-meteo.com/v1/forecast*' => Http::response([
                 'current' => null,
@@ -166,11 +187,16 @@ class FetchWeatherTest extends TestCase
         }
 
         Http::fake([
-            'https://api.open-meteo.com/v1/forecast*' => Http::response([
-                'timezone' => 'Asia/Manila',
-                'current' => $current,
-                'hourly' => $hourly,
-            ], 200),
+            'https://api.open-meteo.com/v1/forecast*' => Http::response(
+                collect($hourly)->map(function (array $hourlyData, int $index) use ($current): array {
+                    return [
+                        'timezone' => 'Asia/Manila',
+                        'current' => $current[$index],
+                        'hourly' => $hourlyData,
+                    ];
+                })->all(),
+                200
+            ),
         ]);
 
         $this->artisan('weather:fetch')->assertSuccessful();
@@ -191,6 +217,10 @@ class FetchWeatherTest extends TestCase
 
     public function test_missing_weather_values_remain_null(): void
     {
+        config(['rain_areas' => [
+            ['name' => 'Cebu City', 'latitude' => 10.3157, 'longitude' => 123.8854],
+        ]]);
+
         Http::fake([
             'https://api.open-meteo.com/v1/forecast*' => Http::response([
                 'current' => [

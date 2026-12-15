@@ -6,7 +6,8 @@
         "build": "vite build",
         "dev": "vite",
         "typecheck": "tsc --noEmit",
-        "test:bounds": "vitest run resources/jsx/philippinesBounds.test.ts"
+        "test:frontend": "vitest run",
+        "test:bounds": "vitest run tests/Frontend/philippinesBounds.test.ts"
     },
     "devDependencies": {
         "@types/leaflet": "^1.9.23",

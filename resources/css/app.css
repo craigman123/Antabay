@@ -668,7 +668,6 @@ tbody tr:hover { background: var(--row-hover); }
 
 .map-legend {
   position: fixed;
-  left: 40%;
   bottom: var(--space-3);
   z-index: 401;
   display: flex;
@@ -697,10 +696,9 @@ tbody tr:hover { background: var(--row-hover); }
 .legend-danger svg { color: var(--status-danger); }
 
 .rain-map-legend {
-  position: fixed;
-  right: var(--space-3);
-  bottom: var(--space-3);
-  z-index: 401;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
   display: grid;
   grid-template-columns: repeat(5, auto);
   gap: var(--space-2) var(--space-3);
@@ -733,6 +731,90 @@ tbody tr:hover { background: var(--row-hover); }
   line-height: 16px;
 }
 
+.rain-bottom-panel {
+  position: fixed;
+  left: 264px;
+  bottom: var(--space-3);
+  z-index: 401;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: calc(100vw - var(--space-6));
+  pointer-events: none;
+  transition: opacity 400ms ease;
+}
+
+body:has(.sidebar-collapsed) .rain-bottom-panel {
+  left: 96px;
+}
+
+.rain-bottom-panel > * {
+  pointer-events: auto;
+}
+
+.rain-bottom-panel.is-fading {
+  opacity: 0;
+}
+
+.rain-loading-card {
+  width: min(320px, calc(100vw - var(--space-6)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+}
+
+.rain-loading-card strong {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.rain-progress-track {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--glass-strong-bg);
+  border: 1px solid var(--glass-border);
+}
+
+.rain-progress-bar {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--cyan-200);
+  transition: width 250ms linear;
+}
+
+.rain-progress-text,
+.rain-slow-notice {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.rain-loading-error {
+  align-items: flex-start;
+}
+
+.rain-retry-button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rain-bottom-panel,
+  .rain-progress-bar {
+    transition: none;
+  }
+}
+
 .rain-key {
   width: 10px;
   height: 10px;
@@ -745,6 +827,58 @@ tbody tr:hover { background: var(--row-hover); }
 .rain-moderate { background: var(--rain-moderate); }
 .rain-heavy { background: var(--rain-heavy); }
 .rain-intense { background: var(--rain-intense); }
+
+.location-control {
+  position: fixed;
+  right: var(--space-3);
+  top: calc(var(--space-3) + var(--space-8) + var(--space-2));
+  z-index: 402;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  color: var(--ink);
+  box-shadow: var(--glass-shadow);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.location-control.active,
+.location-control.following {
+  color: #2563eb;
+}
+
+.location-control:focus-visible {
+  outline: 2px solid var(--cyan-400);
+  outline-offset: 2px;
+}
+
+.location-toast {
+  position: fixed;
+  right: var(--space-3);
+  bottom: 64px;
+  z-index: 402;
+  width: min(280px, calc(100vw - (var(--space-6))));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.location-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .rain-map-notice {
   position: fixed;
@@ -865,9 +999,38 @@ tbody tr:hover { background: var(--row-hover); }
     flex-direction: column;
   }
   .rain-map-legend {
+    width: 100%;
+    max-width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  }
+  .rain-map-legend small {
+    overflow-wrap: anywhere;
+  }
+  .rain-bottom-panel {
     left: var(--space-3);
     right: var(--space-3);
-    grid-template-columns: repeat(5, 1fr);
+    width: auto;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rain-loading-card,
+  .rain-loading-error,
+  .rain-map-legend {
+    width: 100%;
+    max-width: 100%;
+  }
+  .location-control.with-rain-panel {
+    bottom: 180px;
+  }
+  .location-control.with-loading-card {
+    bottom: 300px;
+  }
+  .location-toast.with-rain-panel {
+    bottom: 232px;
+  }
+  .location-toast.with-loading-card {
+    bottom: 352px;
   }
   .layout.on-map {
     padding: var(--space-3);
