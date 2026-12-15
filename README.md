@@ -47,6 +47,12 @@ composer install
 npm install
 ```
 
+## 2.3 Install Map 360 Viewer
+```bash
+npm install mapillary-js
+npm install leaflet.vectorgrid
+```
+
 If you cloned this repo, React, TypeScript, and Inertia are already listed in `package.json` and `composer.json`, so `npm install` and `composer install` are enough. Skip to step 3. Step 7 explains how they were set up, and how to do it on a fresh Laravel project.
 
 ## 3. Set up the environment file

@@ -14,5 +14,5 @@
       "@/*": ["./resources/jsx/*"]
     }
   },
-  "include": ["resources/jsx/**/*.ts", "resources/jsx/**/*.tsx", "resources/ts/**/*.ts", "tests/Frontend/**/*.ts", "tests/Frontend/**/*.tsx"]
+  "include": ["resources/jsx/**/*.ts", "resources/jsx/**/*.tsx", "resources/ts/**/*.ts", "tests/Frontend/**/*.ts", "tests/Frontend/**/*.tsx", "resources/ts/MapillaryViewer.tsx"]
 }

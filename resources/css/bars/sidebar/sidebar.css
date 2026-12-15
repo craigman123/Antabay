@@ -145,7 +145,6 @@
 }
 
 .sidebar a .nav-icon {
-  color: var(--cyan-800);
   flex-shrink: 0;
   will-change: transform;
   transform-origin: center;
@@ -363,7 +362,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--cyan-800);
+  color: var(--cyan-100);
   cursor: pointer;
   transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
     color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),

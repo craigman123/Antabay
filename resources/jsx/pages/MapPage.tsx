@@ -33,6 +33,7 @@ import {
   type MapLayerId,
   type MapLayerState,
 } from '../../ts/mapLayerPreference';
+import MapLayersButton from '@/components/MapLayers';
 
 export default function MapPage() {
   const {
@@ -56,6 +57,8 @@ export default function MapPage() {
     setMapMode,
     satelliteTerrain,
     setSatelliteTerrain,
+    streetViewOn,
+    setStreetViewOn,
   } = useMapControls();
   const { registerPanel, unregisterPanel } = useMapPanels();
   const layers: { id: string; label: string; Icon: LucideIcon }[] = [
@@ -103,7 +106,7 @@ export default function MapPage() {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth > 800) setMobileSearchOpen(false);
+      if (window.innerWidth > 1300) setMobileSearchOpen(false);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -269,46 +272,14 @@ export default function MapPage() {
           </button>
         </div>
         {mapReady && (
-          <div className="map-mode-controls" role="group" aria-label="Map mode">
-            <button
-              type="button"
-              className={`map-mode-button${mapMode === 'streets' ? ' active' : ''}`}
-              aria-label="Streets map mode"
-              aria-pressed={mapMode === 'streets'}
-              onClick={() => setMapMode('streets')}
-            >
-              <MapIcon size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`map-mode-button${mapMode === 'satellite' ? ' active' : ''}`}
-              aria-label="Satellite map mode"
-              aria-pressed={mapMode === 'satellite'}
-              onClick={() => setMapMode('satellite')}
-            >
-              <Satellite size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`map-mode-button${mapMode === '3d' ? ' active' : ''}`}
-              aria-label="3D map mode"
-              aria-pressed={mapMode === '3d'}
-              onClick={() => setMapMode('3d')}
-            >
-              <Box size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-        {mapReady && mapMode === '3d' && (
-          <button
-            type="button"
-            className={`map-mode-button map-satellite-subtoggle${satelliteTerrain ? ' active' : ''}`}
-            aria-label="Satellite terrain"
-            aria-pressed={satelliteTerrain}
-            onClick={() => setSatelliteTerrain(!satelliteTerrain)}
-          >
-            <Satellite size={20} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          <MapLayersButton
+            mapMode={mapMode}
+            satelliteTerrain={satelliteTerrain}
+            streetViewOn={streetViewOn}
+            onModeChange={setMapMode}
+            onSatelliteTerrainChange={setSatelliteTerrain}
+            onStreetViewChange={setStreetViewOn}
+          />
         )}
         {mapReady && (
           <div className="map-zoom-controls" role="group" aria-label="Map zoom controls">

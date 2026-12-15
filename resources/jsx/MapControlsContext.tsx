@@ -10,6 +10,8 @@ type MapControlsContextValue = {
   setMapMode: (mode: MapModeId) => void;
   satelliteTerrain: boolean;
   setSatelliteTerrain: (enabled: boolean) => void;
+  streetViewOn: boolean;
+  setStreetViewOn: (enabled: boolean) => void;
   zoomIn: (() => void) | null;
   zoomOut: (() => void) | null;
   register: (controls: {
@@ -35,6 +37,7 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
     zoomOut: (() => void) | null;
     mapMode: MapModeId;
     satelliteTerrain: boolean;
+    streetViewOn: boolean;
   }>({
     ready: false,
     currentZoom: 12,
@@ -44,6 +47,7 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
     zoomOut: null,
     mapMode: readMapMode(),
     satelliteTerrain: false,
+    streetViewOn: false,
   });
 
   const setMapMode = (mode: MapModeId) => {
@@ -53,6 +57,10 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
 
   const setSatelliteTerrain = (enabled: boolean) => {
     setControls((current) => ({ ...current, satelliteTerrain: enabled }));
+  };
+  const setStreetViewOn = (enabled: boolean) => {
+    console.log('setStreetViewOn called with', enabled);
+    setControls((current) => ({ ...current, streetViewOn: enabled }));
   };
 
   const register = (next: {
@@ -80,6 +88,7 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
     zoomOut: null,
     mapMode: readMapMode(),
     satelliteTerrain: false,
+    streetViewOn: false,
   });
 
   const setCurrentZoom = (zoom: number) => setControls((current) => ({
@@ -95,6 +104,7 @@ export function MapControlsProvider({ children }: { children: ReactNode }) {
       unregister,
       setMapMode,
       setSatelliteTerrain,
+      setStreetViewOn,
     }}>
       {children}
     </MapControlsContext.Provider>

@@ -5,6 +5,9 @@ import laravel from 'laravel-vite-plugin';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+    optimizeDeps: {
+        exclude: ['maplibre-gl'],
+    },
     resolve: {
         alias: {
             '@': path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'resources/jsx'),

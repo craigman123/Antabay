@@ -51,6 +51,7 @@ body:has(.map-bg.interactive) .topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-1);
 }
 
 .map-toolbar {
@@ -185,7 +186,6 @@ body:has(.map-bg.interactive) .topbar {
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--cyan-800);
   cursor: pointer;
   transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
     color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -245,7 +245,7 @@ body:has(.map-bg.interactive) .topbar {
 
 .map-multi-button.active {
   background: var(--map-toolbar-hover);
-  color: var(--cyan-800);
+  color: var(--cyan-100);
   border-color: var(--cyan-600);
   box-shadow: none;
 }
@@ -304,7 +304,7 @@ body:has(.map-bg.interactive) .topbar {
   backdrop-filter: blur(var(--blur-strong)) saturate(140%);
   transition: box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
               border-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-  margin: var(--space-2) 0 var(--space-2) var(--space-2);
+  margin: var(--space-2) 0;
 }
 
 .map-search > svg {
@@ -536,7 +536,7 @@ body:has(.map-bg.interactive) .topbar {
   }
 }
 
-@media (max-width: 800px) and (prefers-reduced-motion: reduce) {
+@media (max-width: 1300px) and (prefers-reduced-motion: reduce) {
   .map-search,
   .map-search.is-open {
     transform: none;

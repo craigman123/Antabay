@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useState } from 'react';
+import StreetViewPanel, { type StreetViewStatus } from './StreetViewPanel';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { LocateFixed } from 'lucide-react';
@@ -27,6 +27,7 @@ import { useMapPanels } from '../MapPanelsContext';
 import { useMobileNav } from './AppLayout';
 import MapLibre3D from '../map/MapLibre3D';
 import { getFloodCircleStyle, getRainCircleStyle } from '../../ts/map/overlayStyles';
+import { MAPILLARY_TOKEN, searchStreetPhotos, type StreetPhoto } from '../../ts/map/streetView';
 
 export type MapArea = {
   name: string;
@@ -82,10 +83,35 @@ export default function FloodMap({
     mapMode,
     setMapMode,
     satelliteTerrain,
+    streetViewOn,
   } = useMapControls();
   const previousMapModeRef = useRef(mapMode);
   const baseTilesRef = useRef<L.TileLayer | null>(null);
   const labelsLayerRef = useRef<L.TileLayer | null>(null);
+  const [streetStatus, setStreetStatus] = useState<StreetViewStatus | null>(null);
+  const [streetPhotos, setStreetPhotos] = useState<StreetPhoto[]>([]);
+  const streetRequestRef = useRef(0);
+  const streetControllerRef = useRef<AbortController | null>(null);
+  const [streetPoint, setStreetPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const is3D = mapMode === '3d' || mapMode === '3d-photo';
+
+  const runStreetSearch = useCallback((lat: number, lng: number, zoom: number) => {
+    const requestId = ++streetRequestRef.current;
+    streetControllerRef.current?.abort();
+    const controller = new AbortController();
+    streetControllerRef.current = controller;
+
+    const radius = Math.max(30, Math.min(300, 60 * 2 ** (16 - zoom)));
+    setStreetPoint({ lat, lng });
+    setStreetPhotos([]);
+    setStreetStatus('loading');
+
+    searchStreetPhotos(lat, lng, radius, controller.signal).then((photos) => {
+      if (requestId !== streetRequestRef.current) return;
+      setStreetPhotos(photos);
+      setStreetStatus(photos.length > 0 ? 'ready' : 'empty');
+    });
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -162,6 +188,84 @@ export default function FloodMap({
     };
   }, []);
 
+    // 2D click handling (Leaflet)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !streetViewOn || is3D) return;
+
+    const container = map.getContainer();
+    container.classList.add('street-view-active');
+    const onClick = (event: L.LeafletMouseEvent) => {
+      runStreetSearch(event.latlng.lat, event.latlng.lng, map.getZoom());
+    };
+    map.on('click', onClick);
+
+    return () => {
+      map.off('click', onClick);
+      container.classList.remove('street-view-active');
+    };
+  }, [streetViewOn, is3D, runStreetSearch]);
+
+  // 2D marker for the clicked point
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || is3D || !streetViewOn || !streetPoint) return;
+    const marker = L.circleMarker([streetPoint.lat, streetPoint.lng], {
+      radius: 7,
+      color: '#22d3ee',
+      weight: 2,
+      fillOpacity: 0.4,
+    }).addTo(map);
+    return () => {
+      marker.remove();
+    };
+  }, [streetPoint, is3D, streetViewOn]);
+
+    // Street view coverage lines (2D)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !streetViewOn || is3D || !MAPILLARY_TOKEN) return;
+
+    let disposed = false;
+    let coverage: L.Layer | null = null;
+
+    (async () => {
+      // leaflet.vectorgrid expects a global L
+      (window as unknown as { L: typeof L }).L = L;
+      await import('leaflet.vectorgrid');
+      if (disposed) return;
+
+      const url = 'https://tiles.mapillary.com/maps/vtp/mly1_public/2/{z}/{x}/{y}'
+        + `?access_token=${encodeURIComponent(MAPILLARY_TOKEN)}`;
+      const grid = (L as any).vectorGrid.protobuf(url, {
+        rendererFactory: (L as any).canvas.tile,
+        vectorTileLayerStyles: {
+          sequence: { weight: 3, color: '#2f9bff', opacity: 0.85 },
+        },
+        maxNativeZoom: 14,
+        minZoom: 6,
+        interactive: false,
+        attribution: '&copy; Mapillary',
+      });
+      grid.addTo(map);
+      coverage = grid;
+    })().catch(() => {});
+
+    return () => {
+      disposed = true;
+      if (coverage) map.removeLayer(coverage);
+    };
+  }, [streetViewOn, is3D]);
+
+  // Reset when street view is turned off
+  useEffect(() => {
+    if (streetViewOn) return;
+    streetControllerRef.current?.abort();
+    streetRequestRef.current += 1;
+    setStreetPoint(null);
+    setStreetStatus(null);
+  }, [streetViewOn]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -201,10 +305,11 @@ export default function FloodMap({
         },
       );
       const labels = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        'https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',
         {
-          maxNativeZoom: 19,
-          attribution: 'Esri',
+          subdomains: 'abcd',
+          maxZoom: 20,
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
         },
       );
       satellite.on('tileerror', () => {
@@ -704,12 +809,16 @@ export default function FloodMap({
       />
       {mapMode === '3d' && (
         <MapLibre3D
+          key={satelliteTerrain ? 'satellite' : 'plain'}
           areas={areas}
           center={threeDViewRef.current?.center ?? [10.3157, 123.8854]}
           zoom={threeDViewRef.current?.zoom ?? 12}
           satellite={satelliteTerrain}
+          streetViewOn={streetViewOn}
+          streetPoint={streetPoint}
+          onStreetClick={(lat, lng, zoom) => runStreetSearch(lat, lng, zoom + 1)}
           floodEnabled={floodLayerEnabled}
-          rainEnabled={rainLayerEnabled}
+          rainEnabled={rainLayerEnabled}  
           location={locationPosition
             ? { ...locationPosition, accuracy: locationAccuracy }
             : null}
@@ -769,6 +878,13 @@ export default function FloodMap({
         <aside className="rain-map-notice glass-subtle" role="status">
           {rainNotice}
         </aside>
+      )}
+      {streetViewOn && streetStatus !== null && (
+        <StreetViewPanel
+          status={streetStatus}
+          photos={streetPhotos}
+          onClose={() => setStreetStatus(null)}
+        />
       )}
     </>
   );
