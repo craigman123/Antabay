@@ -42,6 +42,7 @@ return [
 
     'cron' => [
         'secret' => env('CRON_SECRET'),
+        'wake_secret' => env('WAKE_CRON_SECRET'),
     ],
 
 ];

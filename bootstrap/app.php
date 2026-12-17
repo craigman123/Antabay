@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->respond(function ($response, $exception, Request $request) {
             if (
-                $request->is('cron/weather-fetch')
+                $request->is('cron/weather-fetch', 'cron/wake')
                 && $exception instanceof TooManyRequestsHttpException
             ) {
                 return response('fail', 429)->header('Content-Type', 'text/plain');

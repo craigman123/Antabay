@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\FetchWeather;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
@@ -22,6 +23,22 @@ class CronWeatherFetchTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
             ->assertContent('ok');
+    }
+
+    public function test_rate_limited_weather_fetch_returns_200_rate_limited(): void
+    {
+        config(['services.cron.secret' => 'test-cron-secret']);
+        Artisan::shouldReceive('call')
+            ->once()
+            ->with('weather:fetch')
+            ->andReturn(FetchWeather::RATE_LIMITED);
+
+        $this->post('/cron/weather-fetch', [], [
+            'Authorization' => 'Bearer test-cron-secret',
+        ])
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('rate-limited');
     }
 
     public function test_failed_weather_fetch_returns_503(): void
