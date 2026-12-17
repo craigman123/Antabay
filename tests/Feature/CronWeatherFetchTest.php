@@ -81,6 +81,38 @@ class CronWeatherFetchTest extends TestCase
             ->assertContent('fail');
     }
 
+    public function test_missing_or_empty_cron_secret_rejects_empty_bearer_value(): void
+    {
+        Artisan::shouldReceive('call')->never();
+
+        foreach ([null, ''] as $configuredSecret) {
+            config(['services.cron.secret' => $configuredSecret]);
+
+            $this->post('/cron/weather-fetch', [], [
+                'Authorization' => 'Bearer ',
+            ])
+                ->assertUnauthorized()
+                ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+                ->assertContent('fail');
+        }
+    }
+
+    public function test_weather_fetch_rejects_wake_cron_secret(): void
+    {
+        config([
+            'services.cron.secret' => 'test-cron-secret',
+            'services.cron.wake_secret' => 'test-wake-secret',
+        ]);
+        Artisan::shouldReceive('call')->never();
+
+        $this->post('/cron/weather-fetch', [], [
+            'Authorization' => 'Bearer test-wake-secret',
+        ])
+            ->assertUnauthorized()
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('fail');
+    }
+
     public function test_throttle_limit_returns_plain_text_429(): void
     {
         config(['services.cron.secret' => 'test-cron-secret']);

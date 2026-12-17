@@ -60,6 +60,35 @@ class CronWakeTest extends TestCase
             ->assertContent('fail');
     }
 
+    public function test_get_wake_missing_or_empty_secret_rejects_empty_bearer_value(): void
+    {
+        foreach ([null, ''] as $configuredSecret) {
+            config(['services.cron.wake_secret' => $configuredSecret]);
+
+            $this->get('/cron/wake', [
+                'Authorization' => 'Bearer ',
+            ])
+                ->assertUnauthorized()
+                ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+                ->assertContent('fail');
+        }
+    }
+
+    public function test_get_wake_rejects_weather_fetch_cron_secret(): void
+    {
+        config([
+            'services.cron.secret' => 'test-cron-secret',
+            'services.cron.wake_secret' => 'test-wake-secret',
+        ]);
+
+        $this->get('/cron/wake', [
+            'Authorization' => 'Bearer test-cron-secret',
+        ])
+            ->assertUnauthorized()
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertContent('fail');
+    }
+
     public function test_get_wake_throttle_limit_returns_plain_text_429(): void
     {
         config(['services.cron.wake_secret' => 'test-wake-secret']);
