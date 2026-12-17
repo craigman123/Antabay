@@ -31,8 +31,6 @@ export default function MapillaryViewer({ imageId, onFail }: Props) {
               cache: { depth: { spherical: 2, sequence: 4, step: 3, turn: 1 } },
             },
           });
-          // temporary, for checking in the Console
-          (window as any).__viewer = viewerRef.current;
           observer = new ResizeObserver(() => {
             try {
               viewerRef.current?.resize();
